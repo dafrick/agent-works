@@ -1,0 +1,105 @@
+# Concepts
+
+The vocabulary of agent-works. [architecture.md](architecture.md) says how each piece is built.
+
+## People and agents
+
+```
+                        +------------------+
+                        |      OWNER       |   one human per instance
+                        +--------+---------+
+                                 | messages, decisions, to-dos
+                                 | (only with named agents)
+            +--------------------+--------------------+
+            v                    v                    v
+     +-------------+      +-------------+      +-------------+
+     |  EM (named) |<---->|  PM (named) |<---->| ...(named)  |   named agents talk to the
+     +------+------+      +------+------+      +------+------+   owner and to each other
+            |                    |                    |
+       starts and           starts and           starts and
+       manages              manages              manages
+            v                    v                    v
+     builder, analyst,     analyst, builder     tester, builder ...
+     reviewer (sub)        (sub)                (sub)           sub-agents: anonymous,
+                                                                no messages, no decisions
+```
+
+- **Owner**: the human who runs the team. Uses only the web page (and, if they like, `aw`).
+- **Named agent**: a long-lived agent with a role and a name (`em`, `pm`, `release-manager`, any custom name). It
+  has an inbox, a status, a session, and a runner that wakes it. The owner can message it; it can message the owner
+  and other named agents, post updates, decisions and to-dos.
+- **Sub-agent**: a short-lived worker a named agent starts for one task: builder, analyst, reviewer, tester. Prefer
+  the harness's built-in sub-agents. A sub-agent has no inbox, can't be messaged, and doesn't post to the owner or
+  to other named agents; its work reaches the owner only through its parent. Its parent reports its status.
+  In v1 this is enforced by the prompt; enforcement per harness may come later.
+- **Team**: the set of named agents of one instance. The smallest team is EM + PM; both are mandatory.
+
+## Roles and prompts
+
+- **Team prompt** (`team.md`): rules every named agent follows, for example principle 7 (state lives where it
+  belongs), how to use `aw`, how to report sub-agent status.
+- **Role prompt** (`roles/<name>.md`): what this agent is for, what it owns, how it works.
+- The runner joins them into the agent's **system prompt**, per agent: no agent sees another agent's role. Roles never
+  go in `CLAUDE.md` or `AGENTS.md`, which every agent in the directory would load.
+
+## Items and threads
+
+Everything the owner and the agents exchange is an **item**. Items of most kinds live in **threads**; a reply is an
+item in the same thread.
+
+| Kind | Threaded | From -> to | Consumed when | Extra |
+|---|---|---|---|---|
+| `message` | yes | owner or named agent -> named agent or owner | read, per recipient | |
+| `update` | yes | named agent -> owner (FYI) | read | |
+| `decision` | yes | named agent -> owner | decided | options to choose from, plus a free-text answer |
+| `todo` | yes | named agent -> owner | done | |
+| `event` | no | watcher (or `aw event emit`) -> named agent | handled by its target | source, type, payload |
+
+- **Consumed** items leave the inbox and the owner's queues. They are kept, and pruned later by a retention policy.
+- The **inbox** of an agent (or the owner) is everything addressed to it and not yet consumed by it.
+- Items can be marked **important**.
+
+## Instance
+
+One running agent-works for one project: its service, its runners, its state, its process. One machine can run
+several instances. An instance is found from **where you run `aw`** (the working directory), and the acting agent
+from the **environment its runner set**: no tokens in an agent's context.
+
+## Core and starters
+
+- **Core**: shared, updated from upstream, kept backward compatible: the service and its modules, the `aw` CLI, the
+  runner and its harness adapters, the watcher framework.
+- **Starters**: copied into an instance and then owned by it: team prompt, role definitions, watchers, metric
+  definitions, the UI, project-doc layouts. Upstream improvements to starters are offered, never applied
+  automatically. Starters can be added at any time, not only at setup.
+
+## Process and process repo
+
+The **process** of an instance is its starters as they have been changed: team prompt, roles, watchers, metrics, UI,
+configuration. It lives in the **process repo**: a separate git repo nested at `<project>/.agent-works/`, ignored by
+the project repo, with its own history and remote. Checking out a branch of the project never changes the running
+team. The process can be private while the project is public.
+
+Every process change is a commit in the process repo plus a short entry in its **process log**: what changed, why,
+the expected effect and on which metric, a date to review it, and later the outcome. The Process Manager reviews
+entries on their date. (OpenSpec for process changes may come later, if needed.)
+
+## Modes and phase
+
+- **Mode** (project or continuous) is chosen at setup and decides which starters an instance begins with. Core never
+  branches on it.
+- **Phase** is a small piece of state of its own (current phase and history), in both modes, for example
+  `kickoff`, `build`, `stabilize`, `continuous`.
+
+## Watchers and tools
+
+- **Watcher** (inbound): a small rule, in Python, that turns something happening outside (a new issue, a failed CI
+  run, a Jira change) into an `event` for a named agent, or wakes it. Watchers are starters.
+- **Tool** (outbound): how an agent acts on the outside world. Usually an existing CLI (`gh`, a Jira CLI) that the
+  role prompt explains; agent-works may ship some basic tools of its own and grow them.
+
+## State an agent keeps
+
+Principle 7: each piece of state has one home. Work status goes on the issue, decisions in ADRs or OpenSpec, code in
+git. A named agent also keeps a small **state file** for what has no other home (commitments, open threads), updated
+as it works. The runner gives it back to the agent after compaction.

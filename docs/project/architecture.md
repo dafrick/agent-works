@@ -1,0 +1,347 @@
+# Architecture
+
+How agent-works is built. This is the baseline slice 1 is planned from. Where a part becomes an OpenSpec spec or an
+ADR, that becomes the source of truth and this file links to it. Terms are defined in [concepts.md](concepts.md).
+
+Diagrams use plain ASCII on purpose: they render the same in every terminal and editor.
+
+## 1. The whole system
+
+```
+  +-----------------------------------------------------------------------------------------+
+  |  OWNER  (browser, http://127.0.0.1:<port>)                                              |
+  |   inbox | threads | decisions | to-dos | team status | metrics | phase                  |
+  +---------------------------------------------+-------------------------------------------+
+                                                | HTTP: JSON API + server-sent events
+                                                | (UI files served from the process repo)
+  +---------------------------------------------v-------------------------------------------+
+  |  SERVICE  agent-works@<instance>      one process per instance, Python                  |
+  |                                                                                         |
+  |   modules:  inbox   threads   post   status   events   phase   metrics   team           |
+  |                \       |        |       |        |       |        |       /             |
+  |                 +------+--------+-------+--------+-------+--------+------+              |
+  |                                          |                                              |
+  |                                 store (SQLite, one file)                                |
+  |   listens on:  unix socket (aw CLI)   +   127.0.0.1:<port> (UI)                         |
+  +------^---------------------------^---------------------------------^--------------------+
+         | aw ... (HTTP over          | wake signals                    | aw event emit
+         | the unix socket)           | (new inbox items)               | (HTTP)
+  +------+-------------------+  +-----+-----------------------+  +------+------------------+
+  | NAMED AGENTS             |  | RUNNERS                     |  | WATCHERS                |
+  | (Claude Code, Codex, ..) |  | agent-works-runner@<i>-<r>  |  | agent-works-watch@<i>   |
+  |  em, pm, custom ...      |<-+ one per named agent         |  | polls gh, CI, Jira ...  |
+  |   |                      |  | starts / resumes / wakes    |  | -> events for agents    |
+  |   +-> sub-agents         |  | harness adapter per tool    |  +-----------+-------------+
+  +------+-------------------+  +-----------------------------+              |
+         | gh, jira, git, ... (tools: existing CLIs)                         | polls
+         v                                                                   v
+  +-----------------------------------------------------------------------------------------+
+  |  OUTSIDE WORLD:  GitHub (issues, PRs, CI)  |  Jira  |  the project's git repo           |
+  +-----------------------------------------------------------------------------------------+
+```
+
+Three kinds of processes per instance, all systemd user services: one **service**, one **runner** per named
+agent, one **watcher** process running all of the instance's watchers. Agents never touch the store directly; they
+use `aw`, which talks to the service.
+
+## 2. Repos and folders
+
+Three places, kept apart on purpose:
+
+```
+  ~/projects/my-app/                      PROJECT REPO  (the code the team works on)
+  |-- .gitignore                          contains  /.agent-works/
+  |-- src/ ...  docs/ ...  openspec/ ...
+  |-- docs/project/                       project docs (a starter layout; optional)
+  |
+  +-- .agent-works/                       PROCESS REPO  (separate git repo, own remote)
+      |-- instance.toml                   instance name, mode, port, harness defaults
+      |-- team.toml                       named agents: name, role file, harness, model,
+      |                                   schedule, budget (optional), enabled
+      |-- team.md                         team prompt: rules for every named agent
+      |-- roles/
+      |   |-- em.md                       role prompts, one per named agent
+      |   |-- pm.md
+      |   +-- <custom>.md
+      |-- watchers/
+      |   +-- github_issues.py            watcher rules (Python, owned by the instance)
+      |-- metrics/
+      |   +-- *.py | *.toml               metric definitions
+      |-- ui/                             the instance's UI (starter, owned here)
+      |-- process-log/
+      |   +-- NNNN-<slug>.md              one entry per process change
+      +-- starters.lock                   which starters were copied, from which version
+
+  ~/.local/state/agent-works/<instance>/  STATE  (not in any repo; back up if wanted)
+  |-- aw.db                               SQLite store
+  |-- agents/<name>/state.md              each named agent's small state file
+  |-- agents/<name>/session.json          harness session id, counters (compactions, wakes)
+  +-- logs/                               runner and watcher logs
+
+  $XDG_RUNTIME_DIR/agent-works/<instance>/
+  +-- aw.sock                             the service's unix socket
+
+  ~/.config/agent-works/instances.toml    registry: instance name -> project path
+                                          (used by systemd units and `aw` outside a repo)
+
+  agent-works (upstream, this repo)       CORE: service, aw CLI, runner, adapters,
+  |-- src/agent_works/                    watcher framework  ->  installed as a package
+  +-- starters/                           templates copied by `aw init` / `aw starter add`
+```
+
+- The project repo never contains the process. Checking out a branch does not change the running team.
+- The process repo can be private while the project is public, and has its own review rules.
+- State is not in git: it is the live data. The process repo records *how* the team works; the store records *what
+  happened*.
+- The upstream repo has both `src/` (core) and `starters/` (templates). When agent-works builds agent-works, its own
+  process lives in `agent-works/.agent-works/`, a different repo from `starters/`.
+
+## 3. Finding the instance and the agent
+
+No tokens are carried in an agent's context. Identity comes from where `aw` runs.
+
+```
+  aw <command>
+     |
+     v
+  WHICH INSTANCE?
+     1. AW_INSTANCE set?                 -> use it (the runner and units set it)
+     2. walk up from cwd to a folder that has .agent-works/instance.toml
+     3. cwd is in a git worktree elsewhere?
+          git rev-parse --git-common-dir -> main checkout -> walk up from there
+     4. none found                       -> error: "not inside an agent-works instance"
+     |
+     v
+  WHICH AGENT?
+     AW_AGENT set (by the runner)        -> acting as that named agent
+     not set                             -> acting as the owner
+     |
+     v
+  connect to $XDG_RUNTIME_DIR/agent-works/<instance>/aw.sock
+```
+
+- The runner starts the harness with `AW_INSTANCE` and `AW_AGENT` in its environment. They survive compaction
+  because they are not in the context.
+- Sub-agents inherit the environment, so `aw` sees them as their parent. Principle 5 is enforced by the team prompt
+  in v1; a harness adapter may later block owner-facing commands for sub-agents.
+- Several instances on one machine never meet: each has its own socket, port, store and units.
+
+## 4. The `aw` CLI
+
+One CLI for agents and for the owner (principle 3). Grouped by module; each command prints plain text by default and
+JSON with `--json`.
+
+```
+  aw inbox     [list] [--all] | read <id> | done <id> | important <id>
+  aw thread    show <id> | reply <id> <text>
+  aw send      <agent|owner> <text> [--important]          new thread, kind message
+  aw post      update <text>
+               decision <question> --option <a> --option <b> [--free-text]
+               todo <text>
+  aw decide    <id> <option|text>                          owner answers a decision
+  aw status    set <active|idle|blocked> [--doing <text>]
+               sub start <label> <what> | sub done <label>  parent reports sub-agents
+               show [<agent>]
+  aw event     emit <agent> <type> [--source s] [--data json] | list
+  aw phase     show | set <name> [--note text]
+  aw metrics   show | record <name> <value>
+  aw team      list | start <agent> | stop <agent> | restart <agent> | wake <agent>
+  aw service   start | stop | status                        (usually via systemd)
+  aw init      (later: wizard)    aw starter add ...    aw new <kind> <name>   (later slices)
+```
+
+Command names here are the plan; the CLI spec in slice 1 fixes them.
+
+## 5. Data model
+
+One SQLite file per instance. Tables and their main columns:
+
+```
+  agents                         threads                        items
+  -----------------------        -----------------------        ----------------------------------
+  name (pk)   "em", "owner"      id (pk)                        id (pk)
+  kind        owner | named      subject                        thread_id  -> threads (null: event)
+  role_file                      created_by -> agents           kind  message|update|decision|todo|event
+  enabled                        created_at                     author     -> agents (or watcher id)
+  created_at                     last_item_at                   body       (markdown)
+                                                                important
+                                                                created_at
+                                                                state      open|decided|done|handled
+         +-----------------------------------------------+      consumed_at (for single-target kinds)
+         |                                               |      data       json (event payload,
+         v                                               |                 decision answer, ...)
+  item_recipients                decision_options        |
+  -----------------------        -----------------------  \__ one row per (item, recipient):
+  item_id   -> items             item_id  -> items            read state of messages and updates
+  recipient -> agents            position                     is per recipient
+  read_at                        label
+                                 chosen   (bool)
+
+  agent_status                   sub_agents                     phases
+  -----------------------        -----------------------        ----------------------------------
+  agent (pk) -> agents           agent    -> agents (parent)    id (pk)
+  state  active|idle|blocked|    label                          name       "kickoff", "build", ...
+         stopped                 doing                          started_at
+  doing  short text              started_at                     note
+  since                          ended_at                       (current = latest row)
+  session_tokens (optional)
+
+  metric_values                  wakeups                        retention: consumed items older than
+  -----------------------        -----------------------        a configured age are pruned; events
+  name                           agent    -> agents             first, threads with no open items
+  value                          due_at                         later. Nothing in the inbox or an
+  recorded_at                    reason   schedule|event|msg    open decision or to-do is pruned.
+  labels json                    done_at
+```
+
+How items move:
+
+```
+  message / update   (per recipient)   unread ---- read ----> consumed
+  decision                             open ---- decide(option | free text) ----> decided
+  todo                                 open ---- done ----> done
+  event                                open ---- handled by target ----> handled
+                                       any consumed item ---- retention age ----> pruned
+```
+
+## 6. The runner
+
+One runner per named agent (`agent-works-runner@<instance>-<agent>`). It owns that agent's harness process. Wakes run
+one at a time per agent: never two resumes of one session at once.
+
+```
+                     +-----------------------------------------+
+  wake sources  ---> |  WAIT                                   |
+   - new inbox item  |  (service notifies the runner; polls    |
+   - due wakeup      |   as a fallback)                        |
+   - aw team wake    +--------------------+--------------------+
+                                          |
+                                          v
+                     +-----------------------------------------+
+                     |  1. SESSION                             |
+                     |     session.json has an id -> resume    |
+                     |     none, or reset asked   -> fresh     |
+                     +--------------------+--------------------+
+                                          v
+                     +-----------------------------------------+
+                     |  2. SYSTEM PROMPT  (fresh session only) |
+                     |     team.md + roles/<agent>.md          |
+                     |     -> one per-agent prompt file        |
+                     +--------------------+--------------------+
+                                          v
+                     +-----------------------------------------+
+                     |  3. TURN PROMPT                         |
+                     |     short role reminder                 |
+                     |     + the inbox items that woke it      |
+                     |     + "update your state file and the   |
+                     |        canonical places before you end" |
+                     +--------------------+--------------------+
+                                          v
+                     +-----------------------------------------+
+                     |  4. adapter.run(prompt, session)        |  <- harness-specific
+                     |     stream -> status (active, doing),   |
+                     |     compactions counted, session id     |
+                     +--------------------+--------------------+
+                                          v
+                     +-----------------------------------------+
+                     |  5. AFTER THE TURN                      |
+                     |     status idle; save session.json;     |
+                     |     natural break -> ask for compaction |
+                     |     if context is large; budget spent?  |
+                     |     -> new process, same session,       |
+                     |        deliver the item again           |
+                     +--------------------+--------------------+
+                                          |
+                                          +----> back to WAIT
+```
+
+### Session policy
+
+- **One long session per named agent by default.** No fresh session after idle gaps.
+- **The role is in the system prompt**, never in `CLAUDE.md`. Claude Code fixes the system prompt at a session's
+  first request, so a role edit takes effect in a fresh session; the runner offers `aw team restart <agent>
+  --fresh` for that, and the turn prompt carries a short reminder in the meantime.
+- **Compaction**: keep the harness's default thresholds. Add compaction instructions (keep the role, user
+  instructions, paths and IDs word for word, open threads). Ask for compaction at natural breaks, between wakes.
+- **State file**: small; the agent updates it as it works; the adapter gives it back after compaction (in Claude
+  Code: a `SessionStart` hook with matcher `compact`).
+- **Budget**: optional per agent in `team.toml`; off by default.
+
+### Harness adapters
+
+Only steps 4 and parts of 1–2 depend on the harness. Each adapter is a small Python class:
+
+```
+  class HarnessAdapter:
+      start(system_prompt_file, prompt, env, cwd)   -> Run
+      resume(session_id, prompt, env, cwd)          -> Run
+      Run.events()   -> iterator of: text | tool_use | compacted | usage | done(session_id)
+      install_hooks(agent_dir)                      # e.g. Claude Code SessionStart/PreCompact
+```
+
+First adapter: Claude Code (`claude -p --output-format stream-json`, `--resume`, `--append-system-prompt-file`).
+Later: Codex.
+
+## 7. Watchers
+
+```
+  agent-works-watch@<instance>
+     every N seconds, for each watcher in .agent-works/watchers/:
+        new_things = watcher.poll(cursor)          # e.g. gh issue list --json ... since cursor
+        for thing in new_things:
+            target, type, data = watcher.route(thing)
+            aw event emit <target> <type> --data ...   (dedup key: source + id)
+        save cursor
+```
+
+- A watcher is a Python file with `poll` and `route`, owned by the instance. It uses existing CLIs (`gh`) where it
+  can.
+- Events go to one named agent, for example new issues to `bug-triage`, or to `em` while there is no triage role.
+- The runner wakes the target. The agent marks the event handled with `aw inbox done`.
+
+## 8. The UI
+
+- The service serves the instance's `ui/` folder as static files, plus a JSON API and a server-sent-events stream
+  for live updates.
+- The starter UI is plain HTML, CSS and a little JavaScript with no build step, so the Process Manager can change it
+  directly (principle 4).
+- Views: inbox (all unconsumed items for the owner), thread view with reply, decision queue (option buttons plus
+  free text), to-do list, team status (each named agent: state, doing, sub-agents), phase, metrics.
+- The UI listens on 127.0.0.1 only. Reaching it from another machine (an SSH tunnel, Tailscale) is the owner's
+  choice and outside agent-works.
+
+## 9. Processes on one machine
+
+```
+  systemd --user
+    agent-works@my-app.service                 service
+    agent-works-runner@my-app-em.service       runner for em
+    agent-works-runner@my-app-pm.service       runner for pm
+    agent-works-watch@my-app.service           watchers
+    agent-works@other.service                  a second instance: own socket, port, store
+    agent-works-runner@other-em.service
+```
+
+The units are templates installed once; `aw team start` and `aw service start` enable instances of them. Each unit
+reads the instance's project path from `~/.config/agent-works/instances.toml`.
+
+## 10. How it is updated
+
+```
+  upstream agent-works --- package update ---> core (service, aw, runner, adapters)
+          |                                    replaces cleanly; backward compatible
+          |
+          +---- starters/ (new version) ----> offered to the instance as a diff
+                                              against starters.lock; the PM decides
+                                              what to take, commits in the process repo,
+                                              and logs it in process-log/
+```
+
+## 11. Technology
+
+- Python 3.13, standard library first. SQLite through the standard `sqlite3` module.
+- HTTP: a small server (the standard library, or a small dependency if slice 1 needs one); the choice and the
+  wire format are fixed in slice 1.
+- The CLI is a Python entry point `aw` in the `agent-works` package.
+- Processes: systemd user services on Linux. macOS (launchd) later, if needed.
+- Repo tooling: see ADR 0002 (Nix devShell, `just`, checks).

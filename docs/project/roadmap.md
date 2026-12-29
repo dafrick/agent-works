@@ -1,0 +1,93 @@
+# Roadmap
+
+Slices are cut so that the team can take over as early as possible (principle 2). Each slice is one or more
+OpenSpec changes. "Done when" is what has to be true before the next slice starts.
+
+```
+  0    repo foundation               --+
+  0.5  project docs                    |  built in a session with the owner
+  1    dogfood minimum (1a-1d)       --+
+  ---------------------------------------  from here the agent-works team (EM + PM) builds it
+  2    phase + project docs in the UI
+  3    metrics + dashboard
+  4    watcher framework + GitHub watcher
+  5    sub-agent status, inbox polish, retention
+  6    second role from a starter (bug triage)
+  7    aw init wizard + starter catalog
+  8    starter add / new / upstream updates
+  9    second harness adapter (Codex)
+  10   packaging and first public release
+  11   move this instance to continuous mode
+```
+
+## 0. Repo foundation
+
+Change `add-repo-foundation`: Nix devShell, `just`, checks, hooks, CI, ADRs 0000-0002, repo docs, ruleset on `main`.
+
+Done when: PR merged, `check` required on `main`, change archived.
+
+## 0.5. Project docs
+
+This folder. Done when: the owner has reviewed it and a fresh session can start slice 1 from `status.md` alone.
+
+## 1. Dogfood minimum
+
+The smallest agent-works that EM + PM can run this project on. Four changes, in this order; 1b and 1c can run in
+parallel once 1a's interfaces are fixed.
+
+- **1a. Service, store and CLI**: instance discovery (cwd, worktrees, `AW_INSTANCE`, `AW_AGENT`), the service
+  process, SQLite store, items and threads with all five kinds and consumption, decisions with options and free
+  text, `aw inbox|thread|send|post|decide|status|event|team list`. Product ADRs: Python + SQLite, one service per
+  instance, one CLI, HTTP over a unix socket.
+- **1b. Runner and Claude Code adapter**: the wake loop, session policy (one long session, role in the system
+  prompt, compaction instructions, state file, optional budget), systemd user units, `aw team start|stop|restart|wake`.
+  ADRs: runner per named agent, harness adapters.
+- **1c. Starter UI**: served by the service; inbox, threads with reply, decisions, to-dos, team status; live updates.
+- **1d. Process repo and first team**: `.agent-works/` layout, team prompt, EM and PM role starters, process log
+  format, set up by hand (no wizard yet) for this repo. ADR: core vs starters, nested process repo.
+
+Done when: EM and PM run on this repo as systemd services, the owner talks to them only through the UI, and the EM
+has planned slice 2 as an OpenSpec change.
+
+## 2. Phase and project docs
+
+`aw phase`, phase in the UI, and the project-docs layout of this folder as a starter, linked from the UI.
+
+## 3. Metrics and dashboard
+
+Metric definitions as starters, `aw metrics`, a dashboard view. The PM curates the first metrics (for example,
+decisions waiting on the owner, time to answer, PRs merged, CI failures).
+
+## 4. Watchers
+
+The watcher framework and process, and a GitHub watcher (new issues, failed CI on PRs, review comments) routing
+events to named agents.
+
+## 5. Sub-agents, inbox polish, retention
+
+Parent-reported sub-agent status in the UI, important items, filters, the retention policy and pruning.
+
+## 6. Second role from a starter
+
+A Bug Triage role starter, added to this instance by the PM. Proves that a role can be added while the team runs.
+
+## 7. `aw init` wizard and starter catalog
+
+Mode, team, harness, project docs, watchers, UI; writes `.agent-works/` and registers the instance.
+
+## 8. Starter add, new, updates
+
+`aw starter add`, `aw new <role|watcher|metric>`, and offering upstream starter changes as diffs against
+`starters.lock`.
+
+## 9. Second harness adapter
+
+Codex. Proves principle 3.
+
+## 10. Packaging and first public release
+
+PyPI package `agent-works` with the `aw` command, install docs for others, a versioning and release process.
+
+## 11. Continuous mode
+
+The PM moves this instance from project to continuous mode: watchers on, roles adjusted, phase `continuous`.

@@ -1,5 +1,7 @@
 # AGENTS.md
 
+- Start here: [docs/project/status.md](docs/project/status.md) says where the work stands and what to do
+  next; [docs/project/README.md](docs/project/README.md) lists the rest of the project docs.
 - What this is: [README.md](README.md). Why it is built the way it is: [principles.md](principles.md).
 - How to work here (changes, environment, commands, conventions): [CONTRIBUTING.md](CONTRIBUTING.md). It applies to
   agents as much as to people.

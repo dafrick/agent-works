@@ -1,0 +1,96 @@
+# Decisions from exploration
+
+Decided between the owner and Claude while exploring, on 2026-12-29. Each entry is short; the reason is the one
+given at the time. When an entry becomes an ADR or a spec, replace its text with a link.
+
+Legend: **ADR** = to become an ADR in the slice named; **spec** = to become requirements in that slice;
+**principle** = already in [principles.md](../../principles.md).
+
+## Name and repo
+
+- **D1. Name: agent-works**, repo `dafrick/agent-works`, public, Apache-2.0. "Desk" and "HQ" were rejected; other
+  names were taken. The name is crowded on the web (CrowdStrike AgentWorks, Synergetics AgentWorks™, a pending US
+  trademark application), acceptable for an open-source repo.
+- **D2. CLI name: `aw`**, package `agent-works` on PyPI. `aw` is free on this machine, nixpkgs and Homebrew; a small
+  PyPI package `aw` exists.
+
+## Scope and shape
+
+- **D3. agent-works is a backbone of services**, not only a message board and not a monolithic runtime: service,
+  CLI, runner and watchers are core; team, roles, UI and metrics are starters. (principle 1; ADR in 1d)
+- **D4. Every instance is customized**; core vs starters; starters are offered, never auto-applied.
+  (principle 1)
+- **D5. Dogfooding** from slice 2; the first team is EM + PM, the only mandatory named agents. (principle 2)
+- **D6. Harness-agnostic** through one CLI; harness specifics in adapters. MCP may come later. (principle 3)
+- **D7. The whole process can be changed by the PM**, in plain Python. (principle 4)
+- **D8. Self-hosted next to the agents**, one owner per instance, several instances per machine. (principle 8)
+- **D9. Use existing tools before writing integrations**; basic tools of our own are allowed. (principle 6)
+
+## Modes
+
+- **D10. Modes are starting points, not types**: chosen at setup, deciding the starters; core never branches on
+  mode. An instance starts in project mode and the PM moves it to continuous mode. (spec in 7)
+- **D11. Starters can be added after init** (roles, watchers, metrics, docs layouts), which also makes `aw init`
+  modular. (spec in 8)
+- **D12. Phase is independent of mode** and exists in both. (spec in 2)
+- **D13. Custom named roles are first-class**: any name. Roles and watchers can change while the team runs.
+
+## Agents
+
+- **D14. The owner talks to named agents only.** Sub-agents are anonymous and managed by their parent, which reports
+  their status. They don't message the owner or other named agents and can't be messaged. (principle 5)
+- **D15. In v1 the sub-agent rule is enforced by the prompt**; per-harness enforcement later.
+- **D16. Every named agent may use any kind of sub-agent** (builder, analyst, reviewer, tester), preferring the
+  harness's built-in ones.
+- **D17. System prompt = team prompt + role prompt**, per agent, never in `CLAUDE.md`. Principle 7 is in the team
+  prompt. (spec in 1b/1d)
+
+## Items
+
+- **D18. One item model with kinds**: message, update, decision, todo, event. Threads for all but events.
+  (spec in 1a)
+- **D19. Every kind is consumed**: read, decided, done, handled; consumed items leave the inbox and the owner's
+  views, are kept, and are pruned by retention. (spec in 1a, retention in 5)
+- **D20. Decisions have options plus a free-text answer.** (spec in 1a)
+
+## Identity and instances
+
+- **D21. No tokens in an agent's context.** The instance comes from where `aw` runs, the agent from the environment
+  the runner sets. (ADR in 1a)
+- **D22. One service per instance**, its own socket, port, store and units. (ADR in 1a)
+- **D23. Core is organized by function** (inbox, threads, post, status, events, phase, metrics, team), not as
+  "store + API". (spec in 1a)
+
+## Runner and sessions
+
+- **D24. The runner is core**: start, wake, restart; one per named agent, event-driven, as in the previous version
+  (systemd user service, headless session in stream-JSON, session id stored, resume after restart). (ADR in 1b)
+- **D25. One long session per named agent by default.** No fresh session after idle gaps, for simplicity.
+- **D26. Keep the harness's default compaction thresholds**; add compaction instructions; compact at natural breaks.
+- **D27. Each named agent keeps a small state file**, and prefers canonical external state (issues, ADRs, OpenSpec,
+  git). (principle 7)
+- **D28. Runner budget is configurable per agent, off by default.**
+
+Basis for D25-D27: research on 2026 guidance (Anthropic docs for Opus 5.5/5.6 and Sonnet 5.6, Claude Code docs).
+Compaction keeps a session alive but loses detail over several rounds; the system prompt survives compaction but is
+fixed at a session's first request; Anthropic advises saving progress to files.
+
+## Watchers and tools
+
+- **D29. "Connectors" split into watchers (inbound events) and tools (outbound actions).** Any named agent can use
+  tools; watchers route events to named agents. (spec in 4)
+
+## Process
+
+- **D30. The process lives in a nested, separate git repo** at `<project>/.agent-works/`, ignored by the project
+  repo, with its own remote. Branch checkouts never change the running team; the process stays versioned and backed
+  up. (ADR in 1d)
+- **D31. Process changes are recorded as a process log plus git history**; OpenSpec for process changes only if we
+  find we need it. (spec in 1d)
+
+## Repo practice
+
+- **D32. ADRs for decisions that outlive one change; the rest in OpenSpec.** Infra ADRs in slice 0, product ADRs from
+  slice 1. → [ADR 0000](../adrs/0000-record-architecture-decisions.md), [ADR 0001](../adrs/0001-plan-changes-with-openspec.md)
+- **D33. One Nix devShell, `just`, blocking checks.** → [ADR 0002](../adrs/0002-one-environment-and-blocking-checks.md)
+- **D34. `main` is protected**: PR required, `check` required, no force-push or deletion; admins can bypass.

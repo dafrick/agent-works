@@ -22,8 +22,8 @@
 ## 4. Integration
 
 - [x] 4.1 Run `nix develop -c just check` on the integrated branch and fix what fails; verify it exits 0
-- [ ] 4.2 Open the pull request and verify the `check` job passes in CI
-- [ ] 4.3 Require the `check` job on `main` with a ruleset (admin grant from the owner); verify a pull request cannot merge while `check` fails
+- [x] 4.2 Open the pull request and verify the `check` job passes in CI
+- [x] 4.3 Require the `check` job on `main` with a ruleset (admin grant from the owner); verify a pull request cannot merge while `check` fails
 
 ## Workflow follow-up
 

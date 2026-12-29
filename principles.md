@@ -52,6 +52,13 @@ Agents already have `gh`, Jira CLIs and similar tools, and harnesses come with
 sub-agents built in. Prefer telling agents how to use those over wrapping them.
 Every custom integration is one more surface to maintain.
 
-## 7. Self-hosted, next to the agents
+## 7. State lives where it belongs
+
+Each piece of state has one canonical home, and agents keep it there: work status
+on the issue that tracks it, decisions in ADRs or OpenSpec, code state in git.
+An agent's own notes hold only what has no other home, and stay small. This is a
+rule for the agents a team runs as much as for agent-works itself.
+
+## 8. Self-hosted, next to the agents
 
 For now, agent-works runs on the same machine as the agents, for a single owner.

@@ -14,7 +14,9 @@ kinds of parts:
   carefully and stays backward compatible.
 - **Starters**: role definitions, metrics, the UI, process docs and event rules.
   They are copied into an instance once and then belong to that instance. They
-  are expected to diverge. Upstream improvements to starters are offered, never
+  are expected to diverge. How a project is described (docs in the repo, Jira,
+  GitHub issues) is part of this: agent-works may suggest layouts but doesn't
+  require one. Upstream improvements to starters are offered, never
   applied automatically.
 
 ## 2. We build agent-works with agent-works
@@ -30,11 +32,12 @@ Agents use agent-works through one unified CLI, whatever harness runs them
 one tool. Where something has to be harness-specific, such as starting and
 resuming a session, it sits behind a small adapter.
 
-## 4. Simple enough for the team to change
+## 4. The whole process can be changed by the team
 
-The reason it works is that it isn't over-complicated. Code is plain Python, small
-and readable, so the Process Manager can change the process, including agent-works
-itself. Choose the boring option. Add a moving part only when a real need shows up.
+The Process Manager can change any part of the process while the team is running:
+roles, metrics, watchers, the UI, and agent-works itself. That only works if it
+stays simple: plain, readable Python, the boring option first, a new moving part
+only when a real need shows up.
 
 ## 5. The owner talks to named agents only
 
@@ -49,17 +52,6 @@ Agents already have `gh`, Jira CLIs and similar tools, and harnesses come with
 sub-agents built in. Prefer telling agents how to use those over wrapping them.
 Every custom integration is one more surface to maintain.
 
-## 7. Roles are written down and reinforced
-
-A role definition is a file in the instance repo, not something that builds up in
-a long-running context. The runner gives it to the agent again so that it
-survives restarts and compaction.
-
-## 8. Don't prescribe how a project is described
-
-Projects are described in different places (docs in the repo, Jira, GitHub
-issues). agent-works may ship a few suggested layouts but doesn't require one.
-
-## 9. Self-hosted, next to the agents
+## 7. Self-hosted, next to the agents
 
 For now, agent-works runs on the same machine as the agents, for a single owner.

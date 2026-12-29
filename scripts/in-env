@@ -1,0 +1,8 @@
+#!/bin/sh
+# Run a command inside the repo's Nix devShell (ADR 0002). Git hooks use it, so they work whether or not the
+# commit is made from inside `nix develop`. Inside the devShell (IN_NIX_SHELL is set) it runs the command as is.
+set -eu
+if [ -n "${IN_NIX_SHELL:-}" ]; then
+  exec "$@"
+fi
+exec nix develop --quiet --command "$@"

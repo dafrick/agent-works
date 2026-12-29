@@ -1,0 +1,20 @@
+# Git hooks (design 4 of add-repo-foundation), through the same `just` recipes CI runs. Installed by
+# `just setup`. pre-commit runs the fast checks; pre-push runs the full `just check`. Hooks are a convenience;
+# CI is the gate.
+pre-commit:
+  parallel: true
+  commands:
+    fmt-check:
+      run: scripts/in-env just fmt-check
+    lint:
+      run: scripts/in-env just lint
+    adr-check:
+      run: scripts/in-env just adr-check
+    spec-check:
+      run: scripts/in-env just spec-check
+    secrets-check-staged:
+      run: scripts/in-env just secrets-check-staged
+pre-push:
+  commands:
+    check:
+      run: scripts/in-env just check

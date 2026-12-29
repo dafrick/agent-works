@@ -1,0 +1,11 @@
+{
+  "name": "agent-works-tools",
+  "private": true,
+  "description": "Repo tooling from npm: OpenSpec (design 1 of add-repo-foundation)",
+  "devDependencies": {
+    "@fission-ai/openspec": "2.3.0"
+  },
+  "overrides": {
+    "tar": "8.2.3"
+  }
+}

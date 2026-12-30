@@ -19,6 +19,13 @@ belongs (spec, ADR, or [decisions.md](decisions.md)).
 - **Notifications to the owner** outside the browser (phone push, email) for decisions and important items. → after
   slice 1; probably a watcher-like "notifier" starter.
 
+- **The extension contract** (watchers, metrics, notifiers, UI API, prompts, harness adapters). Proposed on
+  2026-12-30: executables with JSON on stdin and stdout, a contract version in every payload, `aw` for side effects,
+  extensions never writing to the store; the harness adapter as the only in-process extension. The owner wants to
+  go deeper before deciding. → its own exploration before 1b; watchers in 4.
+- **Memory**: the memory provider interface and the first provider. Plain files, a database-backed filesystem, the
+  harness's built-in memory, or a memory tool or service. Research on the state of the art is under way. → before 1b.
+
 ## Later
 
 - **Per-harness enforcement of the sub-agent rule** (D15). → when a harness makes it possible.

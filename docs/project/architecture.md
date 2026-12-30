@@ -74,8 +74,8 @@ Three places, kept apart on purpose:
 
   ~/.local/state/agent-works/<instance>/  STATE  (not in any repo; back up if wanted)
   |-- aw.db                               SQLite store
-  |-- agents/<name>/state.md              each named agent's small state file
-  |-- agents/<name>/session.json          harness session id, counters (compactions, wakes)
+  |-- agents/<name>/memory/               the agent's memory, if the memory provider uses files
+  |-- core/venv/                          the instance's core, built from its core source
   +-- logs/                               runner and watcher logs
 
   $XDG_RUNTIME_DIR/agent-works/<instance>/
@@ -219,7 +219,7 @@ one at a time per agent: never two resumes of one session at once.
                                           v
                      +-----------------------------------------+
                      |  1. SESSION                             |
-                     |     session.json has an id -> resume    |
+                     |     stored session id -> resume         |
                      |     none, or reset asked   -> fresh     |
                      +--------------------+--------------------+
                                           v
@@ -233,7 +233,7 @@ one at a time per agent: never two resumes of one session at once.
                      |  3. TURN PROMPT                         |
                      |     short role reminder                 |
                      |     + the inbox items that woke it      |
-                     |     + "update your state file and the   |
+                     |     + "update your memory and the       |
                      |        canonical places before you end" |
                      +--------------------+--------------------+
                                           v
@@ -245,7 +245,7 @@ one at a time per agent: never two resumes of one session at once.
                                           v
                      +-----------------------------------------+
                      |  5. AFTER THE TURN                      |
-                     |     status idle; save session.json;     |
+                     |     status idle; save the session;      |
                      |     natural break -> ask for compaction |
                      |     if context is large; budget spent?  |
                      |     -> new process, same session,       |
@@ -263,8 +263,20 @@ one at a time per agent: never two resumes of one session at once.
   --fresh` for that, and the turn prompt carries a short reminder in the meantime.
 - **Compaction**: keep the harness's default thresholds. Add compaction instructions (keep the role, user
   instructions, paths and IDs word for word, open threads). Ask for compaction at natural breaks, between wakes.
-- **State file**: small; the agent updates it as it works; the adapter gives it back after compaction (in Claude
-  Code: a `SessionStart` hook with matcher `compact`).
+- **Memory**: through the memory provider (below); the adapter gives it back after compaction (in Claude Code: a
+  `SessionStart` hook with matcher `compact`).
+
+### Memory provider
+
+Memory will change with the models, so the runner only talks to a provider through a small interface. The first
+provider is open (see [open.md](open.md)); a markdown file per agent is the working assumption.
+
+```
+  MemoryProvider
+      setup(agent)            -> env and instructions for the agent (where and how to read and write)
+      recall(agent)           -> text the runner gives back after compaction or in a fresh session
+      snapshot(agent)         -> what the service stores for the UI and history (optional)
+```
 - **Budget**: optional per agent in `team.toml`; off by default.
 
 ### Harness adapters
@@ -339,9 +351,41 @@ reads the instance's project path from `~/.config/agent-works/instances.toml`.
 
 ## 11. Technology
 
-- Python 3.13, standard library first. SQLite through the standard `sqlite3` module.
+- Python 3.13, standard library first, distributed with uv (D35). SQLite through the standard `sqlite3` module,
+  behind one store module; the service is its only writer (D36). Schema migrations run at service start; the
+  service refuses to start on a store newer than its code.
 - HTTP: a small server (the standard library, or a small dependency if slice 1 needs one); the choice and the
   wire format are fixed in slice 1.
 - The CLI is a Python entry point `aw` in the `agent-works` package.
 - Processes: systemd user services on Linux. macOS (launchd) later, if needed.
 - Repo tooling: see ADR 0002 (Nix devShell, `just`, checks).
+
+## 12. Running a core with local changes
+
+The PM will change the core, not only starters, and not every change can wait for a release. Each instance chooses
+its core source (D37):
+
+```
+  .agent-works/instance.toml
+    [core]
+    source = "pypi:agent-works==0.4.2"            # the normal case
+    # or
+    source = "path:~/projects/agent-works-core"   # a checkout with local commits
+
+  ~/projects/agent-works-core          clone of upstream (remote "upstream")
+     upstream/v0.4.2 --o--o--o local/<instance>    the instance's own commits
+
+  ~/.local/state/agent-works/<instance>/core/venv  built by `aw core sync` with uv;
+                                                    units and runners use it; the global
+                                                    `aw` hands off to it
+```
+
+1. **Change**: the PM (through a builder) commits on `local/<instance>` and runs `just check`.
+2. **Deploy**: `aw core sync && aw service restart`; migrations run, runners reconnect.
+3. **Record**: a process-log entry for the patch: why, expected effect.
+4. **Upstream**: generally useful patches go to agent-works as PRs; after merge they drop out on the next rebase.
+5. **Update**: `git fetch upstream && git rebase upstream/<version>`; resolve, check, deploy.
+6. **See the drift**: `aw core status` ("0.4.2 + 3 local commits"), also shown in the UI.
+
+When agent-works builds agent-works, the core source is a separate worktree of this repo pinned to `main`;
+deploying means fast-forwarding it after a merge. The instance never runs from the tree the team is editing.

@@ -98,8 +98,10 @@ entries on their date. (OpenSpec for process changes may come later, if needed.)
 - **Tool** (outbound): how an agent acts on the outside world. Usually an existing CLI (`gh`, a Jira CLI) that the
   role prompt explains; agent-works may ship some basic tools of its own and grow them.
 
-## State an agent keeps
+## Memory
 
 Principle 7: each piece of state has one home. Work status goes on the issue, decisions in ADRs or OpenSpec, code in
-git. A named agent also keeps a small **state file** for what has no other home (commitments, open threads), updated
-as it works. The runner gives it back to the agent after compaction.
+git. What has no other home (commitments, open threads, what an agent has learned about the owner and the work) is
+the named agent's **memory**: persistent, surviving compaction and new sessions, and given back to the agent by the
+runner. How memory is stored and used sits behind a small abstraction, a **memory provider**, so it can change as
+models and tools change; the first provider is still open (see [open.md](open.md)).

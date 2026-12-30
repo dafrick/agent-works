@@ -67,8 +67,10 @@ Legend: **ADR** = to become an ADR in the slice named; **spec** = to become requ
   (systemd user service, headless session in stream-JSON, session id stored, resume after restart). (ADR in 1b)
 - **D25. One long session per named agent by default.** No fresh session after idle gaps, for simplicity.
 - **D26. Keep the harness's default compaction thresholds**; add compaction instructions; compact at natural breaks.
-- **D27. Each named agent keeps a small state file**, and prefers canonical external state (issues, ADRs, OpenSpec,
-  git). (principle 7)
+- **D27. Each named agent has persistent memory** for what has no other home (commitments, open threads, what it
+  learned), and prefers canonical external state (issues, ADRs, OpenSpec, git). (principle 7) How memory works sits
+  behind an abstraction, because it will change with the models: see open.md. A plain markdown file per agent is
+  the working assumption, not a decision.
 - **D28. Runner budget is configurable per agent, off by default.**
 
 Basis for D25-D27: research on 2026 guidance (Anthropic docs for Opus 5.5/5.6 and Sonnet 5.6, Claude Code docs).
@@ -94,3 +96,19 @@ fixed at a session's first request; Anthropic advises saving progress to files.
   slice 1. → [ADR 0000](../adrs/0000-record-architecture-decisions.md), [ADR 0001](../adrs/0001-plan-changes-with-openspec.md)
 - **D33. One Nix devShell, `just`, blocking checks.** → [ADR 0002](../adrs/0002-one-environment-and-blocking-checks.md)
 - **D34. `main` is protected**: PR required, `check` required, no force-push or deletion; admins can bypass.
+
+## Technology (2026-12-30)
+
+- **D35. Python, distributed with uv.** Users install with `uv tool install agent-works` (an isolated environment,
+  `aw` on PATH) and upgrade with `uv tool upgrade`. It is an ordinary PyPI package, so pip and pipx still work. Go,
+  Rust and TypeScript were weighed: Go and Rust put a compiler between the PM and the code; TypeScript would unify UI
+  and server but gives up the language the previous version proved. (ADR in 1a)
+- **D36. SQLite, behind one store module**, one file per instance, the service its only writer. Postgres pays off
+  only with several machines or many writers; Dolt (versioned SQL, as Beads uses) adds a heavy dependency for
+  history we can model with append-only tables where needed. (ADR in 1a)
+- **D37. Each instance chooses its core source**: a released package, or a local checkout with a branch of local
+  commits on top of upstream (`local/<instance>`). The instance runs from its own venv built from that source; the
+  global `aw` hands off to it. The PM changes the core on that branch, deploys with a sync and a service restart,
+  records the patch in the process log, and upstreams what is generally useful; `aw core status` shows the drift.
+  When agent-works builds agent-works, the instance runs from a separate worktree pinned to `main`, never from the
+  tree the team edits. (spec in 1a/1b; see architecture.md section 12)

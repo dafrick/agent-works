@@ -111,9 +111,11 @@ fixed at a session's first request; Anthropic advises saving progress to files.
   records the patch in the process log, and upstreams what is generally useful; `aw core status` shows the drift.
   When agent-works builds agent-works, the instance runs from a separate worktree pinned to `main`, never from the
   tree the team edits. (spec in 1a/1b; see architecture.md section 12)
-- **D38. Our own memory, as files, behind a memory provider.** A directory per named agent: `MEMORY.md` index,
-  `owner-preferences.md`, `lessons/`. No `threads.md`: open conversations are `aw` threads; no `commitments.md`:
-  commitments are scheduled messages (D39). The
+- **D38. Our own memory, as files, behind a memory provider.** A flat directory per named agent in Claude Code's
+  memory format: one memory per file with `name`, `description` and `type` (user, feedback, project, reference),
+  and `MEMORY.md` as a one-line-per-memory index. Models already know this format, and it keeps the built-in memory
+  easy to test. No `threads.md`: open conversations are `aw` threads; no `commitments.md`: commitments are scheduled
+  messages (D39). The
   harness's built-in memory is off, for the same behaviour in every harness (principle 3); Claude Code's auto memory
   pointed at the agent's directory may be tested as a variant. Snapshots go to the store for the UI and history.
   No vector search to start. (spec in 1b)

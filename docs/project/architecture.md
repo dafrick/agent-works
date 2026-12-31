@@ -75,9 +75,12 @@ Three places, kept apart on purpose:
   ~/.local/state/agent-works/<instance>/  STATE  (not in any repo; back up if wanted)
   |-- aw.db                               SQLite store
   |-- agents/<name>/memory/               the agent's memory (files provider, D38):
-  |       MEMORY.md                       index, at most ~200 lines, given back on every bootstrap
-  |       owner-preferences.md
-  |       lessons/<slug>.md               one lesson per file, one-line summary at the top
+  |       MEMORY.md                       index: one line per memory, "- [Title](file.md) - hook";
+  |                                       its first ~200 lines are given back on every bootstrap
+  |       <slug>.md                       one memory per file, flat; frontmatter: name,
+  |                                       description, type (user | feedback | project |
+  |                                       reference); feedback and project add Why and
+  |                                       How to apply; [[name]] links between memories
   |-- core/venv/                          the instance's core, built from its core source
   +-- logs/                               runner and watcher logs
 

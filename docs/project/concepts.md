@@ -104,4 +104,10 @@ Principle 7: each piece of state has one home. Work status goes on the issue, de
 git. What has no other home (commitments, open threads, what an agent has learned about the owner and the work) is
 the named agent's **memory**: persistent, surviving compaction and new sessions, and given back to the agent by the
 runner. How memory is stored and used sits behind a small abstraction, a **memory provider**, so it can change as
-models and tools change; the first provider is still open (see [open.md](open.md)).
+models and tools change.
+
+The first provider is our own, plain files (D38): a directory per named agent with a short index (`MEMORY.md`),
+`commitments.md` (promises with a due date and a link, which the runner can read), `owner-preferences.md`, and
+`lessons/` with one lesson per file. Memory links to canonical state and never copies it: open conversations are
+`aw` threads, not memory. The harness's own memory (Claude Code auto memory, Codex memories) is turned off, so
+memory behaves the same in every harness.

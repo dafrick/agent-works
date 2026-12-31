@@ -23,8 +23,9 @@ belongs (spec, ADR, or [decisions.md](decisions.md)).
   2026-12-30: executables with JSON on stdin and stdout, a contract version in every payload, `aw` for side effects,
   extensions never writing to the store; the harness adapter as the only in-process extension. The owner wants to
   go deeper before deciding. → its own exploration before 1b; watchers in 4.
-- **Memory**: the memory provider interface and the first provider. Plain files, a database-backed filesystem, the
-  harness's built-in memory, or a memory tool or service. Research on the state of the art is under way. → before 1b.
+- **Memory and untrusted input.** Writable memory can be poisoned through prompt injection. Sessions that process
+  outside text (issues from strangers, via watchers) may need read-only memory or reviewed writes. → 1b design, 4.
+- **Claude Code auto memory as a variant** (D38): worth testing once the files provider works. → 1b spike.
 
 ## Later
 

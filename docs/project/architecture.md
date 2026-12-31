@@ -74,7 +74,11 @@ Three places, kept apart on purpose:
 
   ~/.local/state/agent-works/<instance>/  STATE  (not in any repo; back up if wanted)
   |-- aw.db                               SQLite store
-  |-- agents/<name>/memory/               the agent's memory, if the memory provider uses files
+  |-- agents/<name>/memory/               the agent's memory (files provider, D38):
+  |       MEMORY.md                       index, at most ~200 lines, given back on every bootstrap
+  |       commitments.md                  promises: id, due, link; the runner can wake on due dates
+  |       owner-preferences.md
+  |       lessons/<slug>.md               one lesson per file, one-line summary at the top
   |-- core/venv/                          the instance's core, built from its core source
   +-- logs/                               runner and watcher logs
 
@@ -268,15 +272,28 @@ one at a time per agent: never two resumes of one session at once.
 
 ### Memory provider
 
-Memory will change with the models, so the runner only talks to a provider through a small interface. The first
-provider is open (see [open.md](open.md)); a markdown file per agent is the working assumption.
+Memory will change with the models, so the runner only talks to a provider through a small interface:
 
 ```
   MemoryProvider
-      setup(agent)            -> env and instructions for the agent (where and how to read and write)
-      recall(agent)           -> text the runner gives back after compaction or in a fresh session
-      snapshot(agent)         -> what the service stores for the UI and history (optional)
+      mount(agent)                 -> directory + env (AW_MEMORY_DIR) + instructions for the team prompt
+      bootstrap(agent, reason)     -> short text the runner injects; reason: startup | resume | compact | wake
+      snapshot(agent)              -> versioned documents the service stores for the UI and history
+      owner_edit(agent, path, rev) -> the owner corrects a memory; refused if it changed since rev
+      consolidate(agent)           -> optional, scheduled clean-up pass that proposes changes (later)
 ```
+
+The first provider is **files** (D38): the directory above, edited by the agent with its normal tools. After each
+turn the runner hands changed files to the service, which stores a version, so the UI shows each agent's memory with
+its history. Files are canonical; the store never writes back except through `owner_edit`. In Claude Code the
+bootstrap text comes in through a `SessionStart` hook (startup, resume, compact), and a `PreCompact` hook tells the
+summary to keep pointers into memory; Claude Code's auto memory is turned off. In Codex: built-in memories off, the
+bootstrap text in the prompt. Full-text search (SQLite FTS5) can come once there are many notes; an MCP or vector
+provider can replace this one without changing the runner.
+
+Research behind this (2026-12-30): every major harness and API now keeps memory as files or path-addressed notes
+with a small always-loaded index; on real coding tasks, retrieval-based memory systems mostly did no better than no
+memory, while injecting verified notes helped (VibeMemBench, Sep 2026).
 - **Budget**: optional per agent in `team.toml`; off by default.
 
 ### Harness adapters

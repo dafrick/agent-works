@@ -25,11 +25,13 @@ The vocabulary of agent-works. [architecture.md](architecture.md) says how each 
 ```
 
 - **Owner**: the human who runs the team. Uses only the web page (and, if they like, `aw`).
-- **Named agent**: a long-lived agent with a role and a name (`em`, `pm`, `release-manager`, any custom name). It
-  has an inbox, a status, a session, and a runner that wakes it. The owner can message it; it can message the owner
+- **Named agent**: a long-lived agent with a role, a **handle** and a **title** (D42): `em` and "Engineering
+  Manager", `pm` and "Process Manager", or any custom pair. The handle is its id in `aw` and in mentions (`@em`);
+  the title is what the UI shows. It has an inbox, a status, a session, and a runner that wakes it. The owner can message it; it can message the owner
   and other named agents, post updates, decisions and to-dos.
-- **Sub-agent**: a short-lived worker a named agent starts for one task: builder, analyst, reviewer, tester. Prefer
-  the harness's built-in sub-agents. A sub-agent has no inbox, can't be messaged, and doesn't post to the owner or
+- **Sub-agent**: a short-lived worker a named agent starts for one task. It has a **role** (builder, analyst,
+  reviewer, tester, researcher, or any other; the list is a suggestion) and a label. Prefer the harness's built-in
+  sub-agents. A sub-agent has no inbox, can't be messaged, and doesn't post to the owner or
   to other named agents; its work reaches the owner only through its parent. Its parent reports its status.
   In v1 this is enforced by the prompt; enforcement per harness may come later.
 - **Team**: the set of named agents of one instance. The smallest team is EM + PM; both are mandatory.

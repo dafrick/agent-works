@@ -131,3 +131,7 @@ fixed at a session's first request; Anthropic advises saving progress to files.
   text can reach bodies), no images for now, references (`@agent`, `thread:<id>`, `#<n>`, SHAs) linked. Subjects,
   option labels and status lines are plain text. A size limit per body. Rendering lives in the UI starter, so an
   instance can extend it. (spec in 1a, rendering in 1c)
+- **D42. Named agents have a handle and a title; sub-agents have a role.** Handle (`em`) for `aw`, ids and
+  mentions; title ("Engineering Manager") for the UI; both in `team.toml`. A parent reports each sub-agent with its
+  role (builder, analyst, reviewer, tester, researcher, or any other), so status can show what kind of work is
+  running. (spec in 1a)

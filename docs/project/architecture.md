@@ -56,7 +56,7 @@ Three places, kept apart on purpose:
   |
   +-- .agent-works/                       PROCESS REPO  (separate git repo, own remote)
       |-- instance.toml                   instance name, mode, port, harness defaults
-      |-- team.toml                       named agents: name, role file, harness, model,
+      |-- team.toml                       named agents: handle, title, role file, harness, model,
       |                                   schedule, budget (optional), enabled
       |-- team.md                         team prompt: rules for every named agent
       |-- roles/
@@ -146,7 +146,8 @@ JSON with `--json`.
                todo <text>
   aw decide    <id> <option|text>                          owner answers a decision
   aw status    set <active|idle|blocked> [--doing <text>]
-               sub start <label> <what> | sub done <label>  parent reports sub-agents
+               sub start <label> --role <builder|analyst|...> <what> | sub done <label>
+                                                            parent reports sub-agents
                show [<agent>]
   aw event     emit <agent> <type> [--source s] [--data json] | list
   aw schedule  <when> <text> [--to <agent>] [--thread <id>] [--link url] [--every <rule>]   default: to self
@@ -167,9 +168,10 @@ One SQLite file per instance. Tables and their main columns:
 ```
   agents                         threads                        items
   -----------------------        -----------------------        ----------------------------------
-  name (pk)   "em", "owner"      id (pk)                        id (pk)
-  kind        owner | named      subject                        thread_id  -> threads (null: event)
-  role_file                      created_by -> agents           kind  message|update|decision|todo|event
+  handle (pk) "em", "owner"      id (pk)                        id (pk)
+  title       "Engineering Mgr"  subject                        thread_id  -> threads (null: event)
+  kind        owner | named      created_by -> agents           kind  message|update|decision|todo|event
+  role_file
   enabled                        created_at                     author     -> agents (or watcher id)
   created_at                     last_item_at                   body       (markdown)
                                                                 important
@@ -189,7 +191,8 @@ One SQLite file per instance. Tables and their main columns:
   -----------------------        -----------------------        ----------------------------------
   agent (pk) -> agents           agent    -> agents (parent)    id (pk)
   state  active|idle|blocked|    label                          name       "kickoff", "build", ...
-         stopped                 doing                          started_at
+         stopped                 role  builder|analyst|...      started_at
+                                 doing
   doing  short text              started_at                     note
   since                          ended_at                       (current = latest row)
   session_tokens (optional)

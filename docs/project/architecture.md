@@ -149,7 +149,7 @@ JSON with `--json`.
                sub start <label> <what> | sub done <label>  parent reports sub-agents
                show [<agent>]
   aw event     emit <agent> <type> [--source s] [--data json] | list
-  aw schedule  <when> <text> [--to <agent>] [--link url] [--every <rule>]   default: to self
+  aw schedule  <when> <text> [--to <agent>] [--thread <id>] [--link url] [--every <rule>]   default: to self
                list [--all] | cancel <id>
   aw phase     show | set <name> [--note text]
   aw metrics   show | record <name> <value>
@@ -201,12 +201,15 @@ One SQLite file per instance. Tables and their main columns:
   recorded_at                    target   -> agents             open decision or to-do is pruned.
   labels json                    body, link
                                  due_at, every (rule or null)
+                                 thread_id -> threads (null until the first delivery opens one,
+                                              unless --thread gave it)
                                  cancelled_at
                                  last_item_id -> items          (the message it last delivered)
 ```
 
-How items move (a scheduled message becomes a normal `message` item when it comes due; a repeating one then
-moves its `due_at` to the next time):
+How items move (a scheduled message becomes a normal `message` item, with `data.scheduled_id`, when it comes due:
+in `scheduled.thread_id` if set, otherwise in a new thread whose id is then saved on the schedule; a repeating one
+then moves its `due_at` to the next time):
 
 ```
   message / update   (per recipient)   unread ---- read ----> consumed

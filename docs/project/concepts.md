@@ -99,6 +99,16 @@ message and wakes the target. It can carry a link (an issue, a PR) and can repea
 scheduled message in the UI and can cancel it. Recurring schedules of an agent (the PM's daily metrics review) are
 scheduled messages too, so there is one way to wake an agent on time.
 
+When it comes due, a scheduled message becomes an ordinary `message` item, marked with the schedule it came from, in
+a thread (D40):
+
+- scheduled with `--thread <id>`: in that thread, where the commitment was made, so it arrives with its context;
+- otherwise the first delivery opens a new thread, and a repeating schedule posts every later delivery into that
+  same thread, so the history of a routine builds up in one place.
+
+Only the target gets it in its inbox; others in the thread see it in the history. Threads have no types: the kind
+belongs to each item.
+
 ## Watchers and tools
 
 - **Watcher** (inbound): a small rule, in Python, that turns something happening outside (a new issue, a failed CI

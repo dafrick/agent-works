@@ -123,3 +123,7 @@ fixed at a session's first request; Anthropic advises saving progress to files.
   named agent) for a time, optionally with a link and a repeat rule; at its time it is delivered and wakes the target.
   The owner sees and can cancel pending ones. Per-agent schedules in `team.toml` are scheduled messages too, so there
   is one way to wake an agent on time. (spec in 1a, runner wake in 1b)
+- **D40. A scheduled message lands in a thread, and a repeating one keeps to one thread.** With `--thread`, it posts
+  into that thread. Without, the first delivery opens a new thread and the schedule remembers it, so every later
+  delivery of a repeating schedule posts there. The delivered item is a plain `message` linked to its schedule; only
+  the target gets it in its inbox. Threads stay untyped. (spec in 1a)

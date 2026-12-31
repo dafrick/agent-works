@@ -76,7 +76,6 @@ Three places, kept apart on purpose:
   |-- aw.db                               SQLite store
   |-- agents/<name>/memory/               the agent's memory (files provider, D38):
   |       MEMORY.md                       index, at most ~200 lines, given back on every bootstrap
-  |       commitments.md                  promises: id, due, link; the runner can wake on due dates
   |       owner-preferences.md
   |       lessons/<slug>.md               one lesson per file, one-line summary at the top
   |-- core/venv/                          the instance's core, built from its core source
@@ -147,6 +146,8 @@ JSON with `--json`.
                sub start <label> <what> | sub done <label>  parent reports sub-agents
                show [<agent>]
   aw event     emit <agent> <type> [--source s] [--data json] | list
+  aw schedule  <when> <text> [--to <agent>] [--link url] [--every <rule>]   default: to self
+               list [--all] | cancel <id>
   aw phase     show | set <name> [--note text]
   aw metrics   show | record <name> <value>
   aw team      list | start <agent> | stop <agent> | restart <agent> | wake <agent>
@@ -190,15 +191,19 @@ One SQLite file per instance. Tables and their main columns:
   since                          ended_at                       (current = latest row)
   session_tokens (optional)
 
-  metric_values                  wakeups                        retention: consumed items older than
+  metric_values                  scheduled                      retention: consumed items older than
   -----------------------        -----------------------        a configured age are pruned; events
-  name                           agent    -> agents             first, threads with no open items
-  value                          due_at                         later. Nothing in the inbox or an
-  recorded_at                    reason   schedule|event|msg    open decision or to-do is pruned.
-  labels json                    done_at
+  name                           id (pk)                        first, threads with no open items
+  value                          author   -> agents             later. Nothing in the inbox or an
+  recorded_at                    target   -> agents             open decision or to-do is pruned.
+  labels json                    body, link
+                                 due_at, every (rule or null)
+                                 cancelled_at
+                                 last_item_id -> items          (the message it last delivered)
 ```
 
-How items move:
+How items move (a scheduled message becomes a normal `message` item when it comes due; a repeating one then
+moves its `due_at` to the next time):
 
 ```
   message / update   (per recipient)   unread ---- read ----> consumed
@@ -217,7 +222,8 @@ one at a time per agent: never two resumes of one session at once.
                      +-----------------------------------------+
   wake sources  ---> |  WAIT                                   |
    - new inbox item  |  (service notifies the runner; polls    |
-   - due wakeup      |   as a fallback)                        |
+   - scheduled msg   |   as a fallback)                        |
+     comes due       |                                         |
    - aw team wake    +--------------------+--------------------+
                                           |
                                           v

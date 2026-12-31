@@ -91,6 +91,14 @@ entries on their date. (OpenSpec for process changes may come later, if needed.)
 - **Phase** is a small piece of state of its own (current phase and history), in both modes, for example
   `kickoff`, `build`, `stabilize`, `continuous`.
 
+## Scheduled messages
+
+A named agent keeps a commitment ("report back on Friday", "check CI again in an hour") by scheduling a **message to
+itself**, or to another named agent. Until it is due it is not in anyone's inbox; at its time it is delivered like any
+message and wakes the target. It can carry a link (an issue, a PR) and can repeat. The owner sees every pending
+scheduled message in the UI and can cancel it. Recurring schedules of an agent (the PM's daily metrics review) are
+scheduled messages too, so there is one way to wake an agent on time.
+
 ## Watchers and tools
 
 - **Watcher** (inbound): a small rule, in Python, that turns something happening outside (a new issue, a failed CI
@@ -101,13 +109,12 @@ entries on their date. (OpenSpec for process changes may come later, if needed.)
 ## Memory
 
 Principle 7: each piece of state has one home. Work status goes on the issue, decisions in ADRs or OpenSpec, code in
-git. What has no other home (commitments, open threads, what an agent has learned about the owner and the work) is
+git. What has no other home (what an agent has learned about the owner and the work) is
 the named agent's **memory**: persistent, surviving compaction and new sessions, and given back to the agent by the
 runner. How memory is stored and used sits behind a small abstraction, a **memory provider**, so it can change as
 models and tools change.
 
 The first provider is our own, plain files (D38): a directory per named agent with a short index (`MEMORY.md`),
-`commitments.md` (promises with a due date and a link, which the runner can read), `owner-preferences.md`, and
-`lessons/` with one lesson per file. Memory links to canonical state and never copies it: open conversations are
-`aw` threads, not memory. The harness's own memory (Claude Code auto memory, Codex memories) is turned off, so
+`owner-preferences.md`, and `lessons/` with one lesson per file. Memory links to canonical state and never copies
+it: open conversations are `aw` threads, and commitments are scheduled messages (below), not memory. The harness's own memory (Claude Code auto memory, Codex memories) is turned off, so
 memory behaves the same in every harness.

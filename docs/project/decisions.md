@@ -67,8 +67,7 @@ Legend: **ADR** = to become an ADR in the slice named; **spec** = to become requ
   (systemd user service, headless session in stream-JSON, session id stored, resume after restart). (ADR in 1b)
 - **D25. One long session per named agent by default.** No fresh session after idle gaps, for simplicity.
 - **D26. Keep the harness's default compaction thresholds**; add compaction instructions; compact at natural breaks.
-- **D27. Each named agent has persistent memory** for what has no other home (commitments, open threads, what it
-  learned), and prefers canonical external state (issues, ADRs, OpenSpec, git). (principle 7) How memory works sits
+- **D27. Each named agent has persistent memory** for what has no other home (what it learned), and prefers canonical external state (issues, ADRs, OpenSpec, git). (principle 7) How memory works sits
   behind an abstraction, because it will change with the models: see open.md. A plain markdown file per agent is
   the working assumption, not a decision.
 - **D28. Runner budget is configurable per agent, off by default.**
@@ -113,7 +112,12 @@ fixed at a session's first request; Anthropic advises saving progress to files.
   When agent-works builds agent-works, the instance runs from a separate worktree pinned to `main`, never from the
   tree the team edits. (spec in 1a/1b; see architecture.md section 12)
 - **D38. Our own memory, as files, behind a memory provider.** A directory per named agent: `MEMORY.md` index,
-  `commitments.md`, `owner-preferences.md`, `lessons/`. No `threads.md`: open conversations are `aw` threads. The
+  `owner-preferences.md`, `lessons/`. No `threads.md`: open conversations are `aw` threads; no `commitments.md`:
+  commitments are scheduled messages (D39). The
   harness's built-in memory is off, for the same behaviour in every harness (principle 3); Claude Code's auto memory
   pointed at the agent's directory may be tested as a variant. Snapshots go to the store for the UI and history.
   No vector search to start. (spec in 1b)
+- **D39. Commitments are scheduled messages, built into `aw`.** An agent schedules a message to itself (or another
+  named agent) for a time, optionally with a link and a repeat rule; at its time it is delivered and wakes the target.
+  The owner sees and can cancel pending ones. Per-agent schedules in `team.toml` are scheduled messages too, so there
+  is one way to wake an agent on time. (spec in 1a, runner wake in 1b)

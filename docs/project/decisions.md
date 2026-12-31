@@ -135,3 +135,29 @@ fixed at a session's first request; Anthropic advises saving progress to files.
   mentions; title ("Engineering Manager") for the UI; both in `team.toml`. A parent reports each sub-agent with its
   role (builder, analyst, reviewer, tester, researcher, or any other), so status can show what kind of work is
   running. (spec in 1a)
+
+## Proposed: the `aw` CLI (2026-12-31, pending the owner's review)
+
+From [cli.md](cli.md) section 9.2. Not decided until the owner has reviewed cli.md; then move each line up, or drop
+it.
+
+- **D43. Output: text on a terminal, TOON otherwise, `--json` a versioned stable contract**; next-step hints in
+  text and TOON only.
+- **D44. Grammar `aw <module> <verb>`**, a bare module shows its home, a fixed set of top-level aliases (`send`,
+  `reply`, `decide`, `whoami`, `help`); synonyms are usage errors that name the command.
+- **D45. Ids are short prefixed integers** (`t42`, `i108`, `s7`); bare numbers and `thread:42` accepted where
+  unambiguous; an item id stands for its thread where a thread is expected.
+- **D46. One self-describing command tree** is the source of the parser, help, `aw commands`, the generated skill
+  and the checker config.
+- **D47. One home-view renderer** for bare `aw`, the runner's bootstrap and hooks, with a token budget.
+- **D48. Core permissions by identity kind, never by role.** Only the owner decides and completes to-dos; authors may
+  withdraw their own (new state `withdrawn`); agents' operational commands need `--reason` and notify the owner.
+- **D49. Watchers act as `watcher:<name>` via `AW_WATCHER`**, and may only emit events and record metrics.
+- **D50. Every mutation is idempotent and takes `--dry-run`; creating commands take `--key`.** Bodies come from an
+  argument, `-` or `--body-file`, never implicitly from stdin.
+- **D51. Schedule times**: relative, clock, weekday, date and ISO forms in the instance time zone; `--every`
+  interval, `day`, `weekday` or a weekday list; no cron in v1; missed deliveries delivered once.
+- **D52. `aw schedule <when>` becomes `aw schedule add <when>`; `aw decide` takes an option and `--text`; the
+  `--free-text` flag is dropped** (free text is always allowed, D20).
+- **D53. The CLI is checked by clerical** with a config generated from the command tree, plus pytest for
+  `aw`-specific rules; an AXI-style agent benchmark runs on CLI changes and before releases, not blocking.

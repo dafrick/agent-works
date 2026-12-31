@@ -134,8 +134,8 @@ No tokens are carried in an agent's context. Identity comes from where `aw` runs
 
 ## 4. The `aw` CLI
 
-One CLI for agents and for the owner (principle 3). Grouped by module; each command prints plain text by default and
-JSON with `--json`.
+One CLI for agents and for the owner (principle 3). **[cli.md](cli.md) is the full specification** (design rules,
+discoverability, output modes, every command); the sketch below is the overview it refined.
 
 ```
   aw inbox     [list] [--all] | read <id> | done <id> | important <id>
@@ -159,7 +159,8 @@ JSON with `--json`.
   aw init      (later: wizard)    aw starter add ...    aw new <kind> <name>   (later slices)
 ```
 
-Command names here are the plan; the CLI spec in slice 1 fixes them.
+cli.md changes a few names: `aw schedule add <when> ...`, `aw decision`/`aw todo` modules, `aw reply`, and no
+`--free-text` flag (proposed D52).
 
 ## 5. Data model
 

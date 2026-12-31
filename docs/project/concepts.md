@@ -59,6 +59,14 @@ item in the same thread.
 - The **inbox** of an agent (or the owner) is everything addressed to it and not yet consumed by it.
 - Items can be marked **important**.
 
+### Message format
+
+Item bodies are **GitHub-flavoured Markdown** (D41): formatting, links (bare URLs become links), tables, task lists,
+code blocks. Raw HTML is shown as text, never rendered, because bodies can carry outside text. No images for now.
+References become links in the UI: `@em` (an agent), `thread:42` (a thread), `#123` (an issue or PR of the
+instance's repo), commit SHAs. Short fields stay plain text: thread subjects, decision option labels, status lines.
+A body has a size limit; longer content goes in a file or a PR, linked from the message.
+
 ## Instance
 
 One running agent-works for one project: its service, its runners, its state, its process. One machine can run

@@ -127,3 +127,7 @@ fixed at a session's first request; Anthropic advises saving progress to files.
   into that thread. Without, the first delivery opens a new thread and the schedule remembers it, so every later
   delivery of a repeating schedule posts there. The delivered item is a plain `message` linked to its schedule; only
   the target gets it in its inbox. Threads stay untyped. (spec in 1a)
+- **D41. Item bodies are GitHub-flavoured Markdown**, stored raw, rendered safely by the UI: no raw HTML (outside
+  text can reach bodies), no images for now, references (`@agent`, `thread:<id>`, `#<n>`, SHAs) linked. Subjects,
+  option labels and status lines are plain text. A size limit per body. Rendering lives in the UI starter, so an
+  instance can extend it. (spec in 1a, rendering in 1c)

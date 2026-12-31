@@ -346,6 +346,9 @@ Later: Codex.
   for live updates.
 - The starter UI is plain HTML, CSS and a little JavaScript with no build step, so the Process Manager can change it
   directly (principle 4).
+- Item bodies are rendered from Markdown (D41) with raw HTML off and the output sanitized; external links open in
+  a new tab; references (`@agent`, `thread:<id>`, `#<n>`, commit SHAs) become links. The store keeps the raw
+  Markdown, the service only enforces the size limit, and the terminal shows it as is.
 - Views: inbox (all unconsumed items for the owner), thread view with reply, decision queue (option buttons plus
   free text), to-do list, team status (each named agent: state, doing, sub-agents), phase, metrics.
 - The UI listens on 127.0.0.1 only. Reaching it from another machine (an SSH tunnel, Tailscale) is the owner's

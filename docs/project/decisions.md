@@ -239,3 +239,15 @@ From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not dec
   cannot decide and the owner decides in the UI; `read` added for `aw inbox read`). Common synonyms (`aw done`,
   `aw message`, `aw ask`, `aw ls`, `aw decide`, ...) are near misses whose error names the right command. Usage
   errors are counted by what was typed, as a metric the Operations Manager curates to add aliases or better hints.
+
+## Proposed: sub-agent identity (2027-01-01, pending the owner's review)
+
+From [research/subagent-identity.md](research/subagent-identity.md).
+
+- **D80. Sub-agent enforcement per harness, starting with Claude Code** (amends D15). The Claude Code adapter
+  installs a `PreToolUse` hook (`Bash|Monitor`) that marks commands run by a sub-agent with
+  `AW_SUBAGENT=<agent_id>` and `AW_SUBAGENT_TYPE`, and denies plain `aw` write commands from sub-agents; `aw`
+  refuses owner-facing and messaging commands when `AW_SUBAGENT` is set (cli.md section 5). The runner derives
+  sub-agent status from the stream (`task_started`, `task_notification`); `aw status sub` stays for labels and
+  results. The runner's settings refuse inbound cross-session messages. Harnesses without such hooks stay
+  prompt-enforced. A fail-closed per-call ticket is the next step if a fail-open path matters.

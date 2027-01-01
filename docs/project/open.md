@@ -15,6 +15,8 @@ belongs (spec, ADR, or [decisions.md](decisions.md)).
 - **Where the UI port comes from** (fixed in `instance.toml`, or picked and registered). → 1a/1c design.
 - **Review the service API** ([api.md](api.md)) and its proposed decisions D57-D69, plus its open questions
   (section 9.1). → owner review, then the 1a spec.
+- **Sub-agent identity**: review the research and proposed D80 ([research/subagent-identity.md](research/subagent-identity.md));
+  to verify in 1b: the hook under the runner's real permission mode, and the Monitor tool. → owner review, 1b.
 - **Who may act as the owner.** Today: anyone on the machine without `AW_AGENT`. D56 guards the CLI against
   harness sessions; the UI's HTTP path, where most owner decisions come from, still accepts any local caller. How
   does the service recognise the owner's browser? Proposed: `aw open` and a signed session cookie (api.md 3.2,

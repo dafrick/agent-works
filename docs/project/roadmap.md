@@ -13,12 +13,14 @@ OpenSpec changes. "Done when" is what has to be true before the next slice start
   4    watcher framework + GitHub watcher
   5    sub-agent status, inbox polish, retention
   6    second role from a starter (bug triage)
-  7    aw init wizard + starter catalog
+  7    starter catalog + guided init
   8    starter add / new / upstream updates
-  9    second harness adapter (Codex)
-  10   packaging and first public release
-  11   move this instance to continuous mode
+  9    packaging and first public release
+  10   move this instance to continuous mode
 ```
+
+A second harness adapter (Codex) is not on the roadmap. Principle 3 still holds: everything harness-specific sits
+behind the adapter interface (architecture section 6), so a second adapter can be added when someone needs one.
 
 ## 0. Repo foundation
 
@@ -83,14 +85,10 @@ through the flags.
 `aw starter add`, `aw new <role|watcher|metric>`, and offering upstream starter changes as diffs against
 `starters.lock`.
 
-## 9. Second harness adapter
-
-Codex. Proves principle 3.
-
-## 10. Packaging and first public release
+## 9. Packaging and first public release
 
 PyPI package `agent-works` with the `aw` command, install docs for others, a versioning and release process.
 
-## 11. Continuous mode
+## 10. Continuous mode
 
 The PM moves this instance from project to continuous mode: watchers on, roles adjusted, phase `continuous`.

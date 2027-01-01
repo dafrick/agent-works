@@ -335,7 +335,7 @@ Only steps 4 and parts of 1–2 depend on the harness. Each adapter is a small P
 ```
 
 First adapter: Claude Code (`claude -p --output-format stream-json`, `--resume`, `--append-system-prompt-file`).
-Later: Codex.
+Later, when someone needs it: Codex (not on the roadmap).
 
 ## 7. Watchers
 

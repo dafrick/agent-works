@@ -824,7 +824,7 @@ help[1]:
   - aw phase history
 ```
 
-Examples: `aw phase set stabilize --note "Roadmap slices 1-10 done"`, `aw phase history --json`.
+Examples: `aw phase set stabilize --note "Roadmap slices 1-9 done"`, `aw phase history --json`.
 
 ### 6.11 `aw metrics` (slice 3)
 
@@ -1034,7 +1034,7 @@ move to clerical later; the rule ids stay the same.
 Not a blocking check (it costs money and is not deterministic, ADR 0002), but run on every change to the CLI's
 surface and before each release, with results in the metrics.
 
-Setup: a fixture instance seeded per task; a real harness (Claude Code headless first, Codex in slice 9) with only
+Setup: a fixture instance seeded per task; a real harness (Claude Code headless; a second harness when one has an adapter) with only
 the team prompt's five lines about `aw` and the bootstrap home view; the acting identity per task. Each task runs
 5 times per harness.
 

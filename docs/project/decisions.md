@@ -186,6 +186,9 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
   `consumed_at` and `consumed_how` (read, done, decided, handled, withdrawn); an item is in someone's inbox exactly
   when their row is open. `items.state` keeps the item's own lifecycle; `items.consumed_at` is dropped.
 
+- **D73. No second harness adapter on the roadmap.** Packaging and the first public release become slice 9,
+  continuous mode slice 10. The adapter interface stays, so Codex or another harness can be added when needed.
+
 ## Proposed: the service API (2027-01-01, pending the owner's review)
 
 From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not decided until the owner has reviewed api.md.

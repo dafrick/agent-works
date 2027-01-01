@@ -164,8 +164,8 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
   `--free-text` flag is dropped** (free text is always allowed, D20).
 - **D53. The CLI is checked by clerical** with a config generated from the command tree, plus pytest for
   `aw`-specific rules; an AXI-style agent benchmark runs on CLI changes and before releases, not blocking.
-  clerical moves to its own repo first ([herdr-voice#261](https://github.com/dafrick/herdr-voice/issues/261)),
-  and agent-works takes it as a pinned flake input.
+  clerical lives in its own repo, [dafrick/clerical](https://github.com/dafrick/clerical) (import: clerical#1; the
+  rules agent-works needs: clerical#2-#5), and agent-works pins a tag of it as a flake input.
 - **D54. TOON comes from the `toon-format` library** (the official Python implementation, MIT, no dependencies),
   pinned, not an encoder of our own.
 - **D55. Only `aw inbox read` and `aw inbox done` consume items.** `aw thread show` never marks anything read, so

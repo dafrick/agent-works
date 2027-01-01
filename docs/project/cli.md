@@ -1093,7 +1093,7 @@ Recommendation: **reuse clerical** for the black-box rules, and write the `aw`-s
   pty with `NO_COLOR`, an open empty stdin pipe, leftover processes), with rule ids, no warnings, and a config with
   reasons for every rule turned off. It is Apache-2.0, a standalone crate with no dependency on herdr-voice, made to
   be spun out (ADR 0004). Writing a Python twin would duplicate it and drift.
-- Cost: a Rust build in the devShell. Pin it as a flake input on its own repo, once spun out of herdr-voice (D53),
+- Cost: a Rust build in the devShell. Pin a tag of [dafrick/clerical](https://github.com/dafrick/clerical) as a flake input (D53),
   built with Nix, so `just cli-check` needs no Rust toolchain from the developer. This crosses principle 4
   only for repo tooling, not for the instance's process.
 - Rules we need and clerical lacks (CLI-6 naming, CLI-11 no hints in JSON, CLI-15 EPIPE, CLI-16 version) are

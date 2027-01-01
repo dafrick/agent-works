@@ -136,7 +136,7 @@ you:
 phase: build (since 2026-12-30)
 inbox:
   total: 3
-  items[3]{id,kind,from,subject,age}:
+  items[3]{id,kind,author,subject,age}:
     i214,message,@owner,Plan slice 2 first,2h
     i219,event,watcher:github,"CI failed: lint on #12",14m
     i220,message,@om,Daily metrics,5m
@@ -404,8 +404,9 @@ Input also accepts the bare form, so `aw send om ...` works. Names in config or 
 - A different repeat is an error: deciding an already decided decision with another answer is `already_decided`
   (hint: reply in the thread).
 - Creating commands (`send`, `reply`, `post *`, `schedule add`, `event emit`) accept `--key <k>`: the same author
-  and key within 7 days returns the existing id with `(no-op)`. `event emit` uses it as the dedup key (source + key)
-  that architecture section 7 asks for.
+  and key within 7 days returns the existing id with `(no-op)`; the same key with a *different* request is
+  `key_conflict` (exit 1, naming the existing id), because silently returning an unrelated item hides bugs (D91).
+  `event emit` uses it as the dedup key (source + key) that architecture section 7 asks for.
 - `--dry-run` on every mutating command: full validation against the service (ids exist, permissions, resolved
   times), then prints what would happen, prefixed `dry run:`, exit 0. For `outside` commands (`service`, `team
   start|stop|restart`, `core sync|checkout|use`, `init`) it prints the systemd, git or uv actions it would take.
@@ -451,7 +452,7 @@ never half-applied.
 | Code | Exit | When | Hint (example) |
 |---|---|---|---|
 | `unknown_command` | 2 | no such command | `did you mean: aw send` / `aw help --all` |
-| `unknown_flag` | 2 | no such flag | `valid: --kind, --from, --all, ...`; renamed: `--to-agent is now --to` |
+| `unknown_flag` | 2 | no such flag | `valid: --kind, --author, --all, ...`; renamed: `--to-agent is now --to` |
 | `missing_arg` | 2 | required argument missing | the usage line |
 | `bad_value` | 2 | wrong type, bad option, newline in a subject | valid values |
 | `bad_time` | 2 | unparsable, past or ambiguous time | the accepted forms |
@@ -604,13 +605,13 @@ Examples: `aw`, `aw home --budget 800`, `aw whoami --json`.
 ### 6.2 `aw inbox`
 
 ```
-aw inbox [list] [--kind message,event,...] [--from <@agent>] [--important] [--all] [--of <@agent>]
+aw inbox [list] [--kind message,event,...] [--author <@agent>] [--important] [--all] [--of <@agent>]
 aw inbox read <id> [--keep]
 aw inbox done <id>... [--dry-run]
 aw inbox important <id> [--off] [--dry-run]
 ```
 
-- `list`: unconsumed items addressed to you, oldest first, important first. Fields: `id, kind, from, subject, age`
+- `list`: unconsumed items addressed to you, oldest first, important first. Fields: `id, kind, author, subject, age`
   (`important`, `thread`, `body` via `--fields`). Counts by kind in the header. `--all` includes consumed items.
 - `read`: the item in full (body cut at 1500) with its thread id and the last two items before it. Consumes a
   `message` or `update` (marks it read for you) unless `--keep`. A decision or to-do is shown, not consumed.
@@ -628,7 +629,7 @@ inbox:
   by_kind:
     message: 2
     event: 1
-items[3]{id,kind,from,subject,age}:
+items[3]{id,kind,author,subject,age}:
   i214,message,@owner,Plan slice 2 first,2h
   i219,event,watcher:github,"CI failed: lint on #12",14m
   i220,message,@om,Daily metrics,5m
@@ -639,7 +640,7 @@ help[2]:
 
 Empty: `0 unread items in @em's inbox` and the hint `aw schedule list` (what will wake you next).
 
-JSON: `{of, total, shown, by_kind: {}, items: [{id, kind, from, subject, created_at, thread, important}]}`.
+JSON: `{of, total, shown, by_kind: {}, items: [{id, kind, author, subject, created_at, thread, important}]}`.
 `done`: `{results: [{id, state, noop}]}`.
 
 Errors: `not_found`, `wrong_kind` (done on a decision), `forbidden` (`--of` as an agent, `done` as a sub-agent).
@@ -1043,8 +1044,9 @@ Marked `since` in the tree only when built; listed here so names are reserved.
 ### 6.16 `aw init` (slice 1d)
 
 ```
-aw init [--mode project|continuous] [--team em,om] [--harness claude] [--name <instance>]
-        [--core <version>] [--core-checkout [--path <dir>] | --core-worktree-of <repo>] [--dry-run]
+aw init [--mode project|continuous] [--team em,om] [--harness claude] [--name <instance>] [--port <n>]
+        [--core <version>] [--core-checkout [--path <dir>] | --core-worktree-of <repo>]
+        [--claude-ai-connectors off|on] [--dry-run]
 ```
 
 Run by the owner in the project directory (D70). Flags only; every flag has a default (`project`, `em,om`,
@@ -1055,7 +1057,13 @@ every file and unit it would create.
    `instance.toml`, `team.toml`, the team prompt and the role files from the starters, and commits.
 2. Sets the core source: vanilla by default (`source = "pypi:agent-works==<version>"`); `--core-checkout` or
    `--core-worktree-of` runs `aw core checkout` with the same options afterwards.
-3. Builds the instance venv with uv, registers the instance in `~/.config/agent-works/instances.toml`, installs the
+3. Picks the UI port: `--port`, or the first free one from 8411 up, written to `instance.toml` and the registry, so
+   bookmarks keep working (D87).
+4. **claude.ai connectors** (D97): runner agents start with the owner's claude.ai connectors (Gmail, Drive, ...)
+   turned off and only the MCP servers their role lists. Init says so, and on a terminal asks whether to turn them
+   on for this instance (default no); `--claude-ai-connectors on` answers it without asking. It is a setting in
+   `team.toml` (`[harness.claude] claude_ai_connectors = false`, also per agent), changeable later.
+5. Builds the instance venv with uv, registers the instance in `~/.config/agent-works/instances.toml`, installs the
    systemd user units, and prints the next steps (`aw service start`, `aw open`, `aw team start @em`).
 
 Already initialised: `(no-op)` for what matches, and `already_initialised` with a hint (`aw starter add`,
@@ -1160,11 +1168,7 @@ of more than 10% blocks the release until explained.
 
 ### 9.1 Open questions
 
-- **The UI as the owner's channel**: owner decisions come mostly from the UI, which talks to the service over HTTP
-  on 127.0.0.1, not through `aw`, so the `AW_OWNER` guard (D56) does not cover it. Any process on the machine,
-  agents included, could call that API as the owner. How does the service know a request comes from the owner's
-  browser, given that agents run as the same Unix user? Proposed in [api.md](api.md) 3.2 (D58, D59): `aw open` and
-  a signed session cookie. → owner review of api.md, then 1a design, with "who may act as the owner" in open.md.
+- None left here; the owner's browser is settled by D58, D59 and D86-D89 ([api.md](api.md) 3.2).
 
 ### 9.2 Decisions, now in decisions.md
 

@@ -269,7 +269,7 @@ one at a time per agent: never two resumes of one session at once.
                      +--------------------+--------------------+
                                           v
                      +-----------------------------------------+
-                     |  2. SYSTEM PROMPT  (fresh session only) |
+                     |  2. SYSTEM PROMPT  (passed on every run)|
                      |     team.md + roles/<agent>.md          |
                      |     -> one per-agent prompt file        |
                      +--------------------+--------------------+
@@ -292,8 +292,9 @@ one at a time per agent: never two resumes of one session at once.
                      +-----------------------------------------+
                      |  5. AFTER THE TURN                      |
                      |     status idle; save the session;      |
-                     |     natural break -> ask for compaction |
-                     |     if context is large; budget spent?  |
+                     |     over the threshold, or role edited  |
+                     |     -> send /compact (D94, D96)         |
+                     |     budget spent?                       |
                      |     -> new process, same session,       |
                      |        deliver the item again           |
                      +--------------------+--------------------+
@@ -304,11 +305,18 @@ one at a time per agent: never two resumes of one session at once.
 ### Session policy
 
 - **One long session per named agent by default.** No fresh session after idle gaps.
-- **The role is in the system prompt**, never in `CLAUDE.md`. Claude Code fixes the system prompt at a session's
-  first request, so a role edit takes effect in a fresh session; the runner offers `aw team restart <agent>
-  --fresh` for that, and the turn prompt carries a short reminder in the meantime.
-- **Compaction**: keep the harness's default thresholds. Add compaction instructions (keep the role, user
-  instructions, paths and IDs word for word, open threads). Ask for compaction at natural breaks, between wakes.
+- **The role is in the system prompt**, never in `CLAUDE.md`, and the runner passes the role file on every run.
+  Claude Code keeps a resumed session's system prompt until the next compaction (tested, D96), so after a role edit
+  the runner compacts at the next break and the new role applies from then; the turn prompt's short reminder
+  covers the turns in between. `aw team restart <agent> --fresh` stays for a clean start.
+- **Compaction** (D94): keep the harness's default thresholds, and let the runner compact at natural breaks: right
+  after a turn ends, when the context is over the runner's threshold or the role changed, it sends `/compact` as
+  the next message. The gap between wakes is the break, so the agent signals nothing; a `/compact` sent mid-turn
+  waits for the turn to end. Compaction instructions (keep the role, user instructions, paths and IDs word for
+  word, open threads) come from a `PreCompact` hook. The stream's `compact_boundary` event is what the runner
+  counts. `idleCompaction` applies only to interactive sessions and is switched off in the runner's settings (D95).
+- **claude.ai connectors** (D97): off for runner agents by default (the runner's settings, or
+  `--strict-mcp-config` with the role's MCP list); `aw init` says so and offers to turn them on.
 - **Memory**: through the memory provider (below); the adapter gives it back after compaction (in Claude Code: a
   `SessionStart` hook with matcher `compact`).
 - **Budget**: optional per agent in `team.toml`; off by default.

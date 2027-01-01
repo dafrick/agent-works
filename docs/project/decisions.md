@@ -292,3 +292,30 @@ From [research/subagent-identity.md](research/subagent-identity.md) and the revi
   stream and the harness's transcript carry, so nothing assigns or matches labels. Prefixes that clash within one
   parent are lengthened until they differ; the role is always shown beside it. `aw status sub start` stays only for
   harnesses without sub-agent events, where the parent picks the label.
+
+## Open questions settled (2027-01-01)
+
+Agreed by the owner on 2027-01-01; the runner answers come from [research/runner-spikes.md](research/runner-spikes.md).
+
+- **D86. The HTTP server is the standard library's** `ThreadingHTTPServer`: no dependency, easy for the Operations
+  Manager to edit, enough for the load; SSE takes one thread per stream, capped (16).
+- **D87. The UI port is fixed per instance**: `aw init --port`, or the first free one from 8411 up, kept in
+  `instance.toml` and the registry. The session cookie is named per instance (`aw_session_<instance>`), because
+  browsers do not separate cookies by port.
+- **D88. `aw open` gets no guard beyond D56**: it is socket-only and refuses agents and watchers.
+- **D89. Owner writes record their channel**: `data.channel` is `ui` or `cli`.
+- **D90. `author` everywhere**, in every schema and flag (`aw inbox --author`); `from` is gone.
+- **D91. A reused `--key` with a different request is `key_conflict`** (exit 1), in the CLI as in the API.
+- **D92. Memory routes for the UI** are defined now ([api.md](api.md) 4.13: list, show with history, the owner's
+  edit with `If-Match`) and built in 1b.
+- **D93. No memory restriction for untrusted input, for now**: agent-works relies on the harness's own
+  prompt-injection defences. Sanitising or isolating outside text is future work, to solve before watchers bring
+  in text from untrusted sources (open.md).
+- **D94. The runner compacts at natural breaks**: right after a turn, when over its threshold (or after a role
+  edit), it sends `/compact`; instructions come from a `PreCompact` hook; the stream's `compact_boundary` is counted.
+  The agent signals nothing. Harness thresholds stay at their defaults.
+- **D95. `idleCompaction` is off for runners**: it applies only to interactive sessions.
+- **D96. A role edit applies at the next compaction**: the runner passes the role file on every run, and Claude
+  Code keeps a resumed session's system prompt until it compacts (tested). No fresh session is needed.
+- **D97. claude.ai connectors are off for runner agents by default**; agents get only the MCP servers their role
+  lists. `aw init` says so and offers to turn them on (`--claude-ai-connectors on`, a `team.toml` setting).

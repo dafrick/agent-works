@@ -148,6 +148,7 @@ request id, returned as `detail.request_id`.
 | `unauthenticated` (new) | 401 | TCP: no valid owner session cookie; hint `aw open` |
 | `bad_origin` (new) | 403 | TCP: `Host` or `Origin` check failed (3.2) |
 | `key_conflict` (new) | 409 | `Idempotency-Key` reused for a different request (2.3) |
+| `stale` (new) | 412 | `If-Match` names an older version (memory edits, 4.13) |
 | `unavailable` (new) | 503 | the service is starting (migrations) or stopping; `Retry-After` set |
 
 A new code is a compatible change (cli.md 7). The CLI maps each code to its exit code (cli.md 4.13: usage codes
@@ -202,7 +203,7 @@ Two listeners, two rules. Identity decides permissions (section 3.3); nothing el
   unix socket (0600)                              TCP 127.0.0.1:<port>
   -----------------------------------------       -----------------------------------------
   peer uid == service uid (SO_PEERCRED)           Host and Origin checks
-  AW-Watcher: <name>  -> watcher:<name>           valid aw_session cookie  -> owner
+  AW-Watcher: <name>  -> watcher:<name>           valid aw_session_<instance> cookie  -> owner
   AW-Agent: <handle>  -> named agent              no cookie                -> 401 unauthenticated
     + AW-Subagent     -> its sub-agent (grants)   any identity header      -> 403 forbidden
   neither             -> owner
@@ -250,24 +251,27 @@ The design:
            <---- url ---------  {url: http://127.0.0.1:8411/login?t=...}
   opens url in the browser -------------------------------------->  GET /login?t=...
                                 check token, burn it          <----
-                                Set-Cookie: aw_session=<signed>; HttpOnly;
+                                Set-Cookie: aw_session_<instance>=<signed>; HttpOnly;
                                   SameSite=Strict; Path=/; Max-Age=7776000
                                 303 -> /                       ---->  UI loads, calls /api/v1/...
 ```
 
 - **Owner secret.** At first start the service creates `~/.local/state/agent-works/<instance>/owner.secret`
-  (32 random bytes, mode 0600). Session cookies are HMAC-signed with it (session id, issue time), so sessions
+  (32 random bytes, mode 0600). The cookie is named per instance, because browsers do not separate cookies by port
+  and two instances on 127.0.0.1 would otherwise overwrite each other's login (D87). Session cookies are HMAC-signed with it (session id, issue time), so sessions
   survive service restarts and deploys. Rotating the secret (`aw open --revoke-all`, **new**) logs out every
   browser.
 - **Login.** `aw open` (**new** CLI command, owner only, D56 guard applies) calls `POST /api/v1/ui/login-links`
   over the socket, prints the URL and opens it with `xdg-open` unless `--print`. That route MUST exist on the
   socket only and MUST refuse agents and watchers. `GET /login?t=` exists on TCP only; the token is single use and
   expires after 60 s; the response sets the cookie and redirects, so the token does not stay in the address bar.
+- **The owner's channel** (D89): every write the owner makes records `data.channel`, `ui` (the TCP listener with a
+  session) or `cli` (the socket), so the owner can tell their own actions from something else acting as the owner.
 - **Sign in once per browser, never a password.** A session is renewed on use: any request with a valid cookie
   that is more than a day old gets a fresh `Set-Cookie`, so a session only ends after 90 days without any use, or
   with `aw open --revoke-all`. A tab that stays open for weeks keeps working, across sleep and service restarts.
   A new browser or device (a phone over Tailscale) gets its link from `aw open --print`.
-- **Every API request on TCP** MUST carry a valid `aw_session` cookie, else 401 `unauthenticated` with the hint
+- **Every API request on TCP** MUST carry a valid `aw_session_<instance>` cookie, else 401 `unauthenticated` with the hint
   `aw open`. Static UI files do not need it, so the UI shows "run `aw open`" and never a password form.
 - **Host check** (DNS rebinding): `Host` MUST be `127.0.0.1:<port>` or `localhost:<port>`, or a name listed in
   `instance.toml` `[ui] allowed_hosts` (for the owner's tunnel). Else 403 `bad_origin`.
@@ -363,6 +367,9 @@ item's (D84). "socket" means the route exists on the unix socket only.
 | `POST /api/v1/ui/login-links` | `aw open` (new) | O, socket | `aw.open/1` (new) |
 | `POST /api/v1/ui/sessions/revoke` | `aw open --revoke-all` (new) | O, socket | `aw.open.revoke/1` (new) |
 | `GET /login?t=` | (browser) | TCP only | redirect |
+| `GET /api/v1/agents/{agent}/memory` | (UI; 1b) | O | `aw.memory.list/1` |
+| `GET /api/v1/agents/{agent}/memory/{name}` | (UI; 1b) | O | `aw.memory.show/1` |
+| `PUT /api/v1/agents/{agent}/memory/{name}` | (UI; 1b) | O (`If-Match`) | `aw.memory.edit/1` |
 | `GET /api/v1/openapi.json` | (none) | O A W | OpenAPI 3.1 |
 
 CLI-only, no route: `aw help`, `aw commands`, `aw --version` (from the command tree), `aw service start|stop|restart`,
@@ -546,6 +553,16 @@ CLI-only, because they act on systemd or uv and must work with the service down 
   too. Contract tests (8.1) compare these to the API only while the service is up.
 
 The UI may read `/service` and `/core` and show drift ("0.1.0 + 2 local commits"); it cannot start the service.
+
+### 4.13 Memory (D92; built in 1b)
+
+- `GET /agents/{agent}/memory`: `{index, items: [{name, description, type, updated_at, versions}]}` from the memory
+  provider's snapshot; `index` is the agent's `MEMORY.md`.
+- `GET /agents/{agent}/memory/{name}?history=true`: the memory's text, frontmatter and, with `history`, its earlier
+  versions with their times.
+- `PUT /agents/{agent}/memory/{name}` with `If-Match: <version>`: the owner's correction (`owner_edit`); a memory
+  that changed since is 412 `stale`, with the current version. The edit is attributed to `@owner` and the agent sees
+  it at its next bootstrap.
 
 ## 5. Live updates
 
@@ -731,18 +748,9 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
 
 ### 9.1 Open questions
 
-- **HTTP stack** (open.md): the standard library's `ThreadingHTTPServer` can do all of this, SSE included (one
-  thread per stream, capped); a small dependency would give routing and cleaner streaming. This spec does not
-  depend on the choice. → 1a design.
-- **UI port** (open.md): fixed in `instance.toml` or picked and registered. The Host and Origin checks need it at
-  start either way. → 1a/1c design.
-- **Owner browser authentication**: section 3.2 is decided (D59). To settle in 1a: whether `aw open` should be guarded more than D56 does, and whether to record the channel on what the owner does
-  (`data.channel`: `ui` or `cli`), so the owner can tell their own actions from an agent acting as owner.
-- **`from` versus `author`**: cli.md uses `from` in `inbox list` and `author` in `thread show` for the same thing.
-  Pick one before the schemas freeze at `/1`. → 1a spec.
-- **`key_conflict`** (2.3) changes the CLI's behaviour for a reused `--key`; cli.md 4.10 should say so when 1a
-  writes the spec.
-- **Memory routes** for the UI (each agent's memory with history, `owner_edit`, architecture section 6). → 1b.
+None left for this spec. Answered on 2027-01-01: the HTTP stack (D86), the UI port (D87), `aw open` guards and the
+owner's channel (D88, D89), `from` versus `author` (D90), `key_conflict` in the CLI (D91) and the memory routes
+(D92, section 4.13).
 
 ### 9.2 Decisions
 

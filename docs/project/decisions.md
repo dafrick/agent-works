@@ -38,8 +38,10 @@ Legend: **ADR** = to become an ADR in the slice named; **spec** = to become requ
 ## Agents
 
 - **D14. The owner talks to named agents only.** Sub-agents are anonymous and managed by their parent, which reports
-  their status. They don't message the owner or other named agents and can't be messaged. (principle 5)
-- **D15. In v1 the sub-agent rule is enforced by the prompt**; per-harness enforcement later.
+  their status. They don't message the owner or other named agents and can't be messaged. (principle 5;
+  amended by D81: granted sub-agents may write on their parent's behalf)
+- **D15. In v1 the sub-agent rule is enforced by the prompt**; per-harness enforcement later. (amended by D80:
+  enforced by a hook in Claude Code)
 - **D16. Every named agent may use any kind of sub-agent** (builder, analyst, reviewer, tester), preferring the
   harness's built-in ones.
 - **D17. System prompt = team prompt + role prompt**, per agent, never in `CLAUDE.md`. Principle 7 is in the team
@@ -133,9 +135,9 @@ fixed at a session's first request; Anthropic advises saving progress to files.
   option labels and status lines are plain text. A size limit per body. Rendering lives in the UI starter, so an
   instance can extend it. (spec in 1a, rendering in 1c)
 - **D42. Named agents have a handle and a title; sub-agents have a role.** Handle (`em`) for `aw`, ids and
-  mentions; title ("Engineering Manager") for the UI; both in `team.toml`. A parent reports each sub-agent with its
-  role (builder, analyst, reviewer, tester, researcher, or any other), so status can show what kind of work is
-  running. (spec in 1a)
+  mentions (written `@em`, amended by D82); title ("Engineering Manager") for the UI; both in `team.toml`. A
+  parent reports each sub-agent with its role (builder, analyst, reviewer, tester, researcher, or any other), so
+  status can show what kind of work is running. (spec in 1a)
 
 ## The `aw` CLI (2027-01-01)
 
@@ -152,6 +154,7 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
 - **D47. One home-view renderer** for bare `aw`, the runner's bootstrap and hooks, with a token budget.
 - **D48. Core permissions by identity kind, never by role.** Only the owner decides and completes to-dos; authors may
   withdraw their own (new state `withdrawn`); agents' operational commands need `--reason` and notify the owner.
+  (amended by D84: permissions on items go by relationship; the recipient decides and completes)
 - **D49. Watchers act as `watcher:<name>` via `AW_WATCHER`**, and may only emit events and record metrics.
 - **D50. Every mutation is idempotent and takes `--dry-run`; creating commands take `--key`.** Bodies come from an
   argument, `-` or `--body-file`, never implicitly from stdin.
@@ -170,7 +173,8 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
 - **D56. Owner-only commands refuse a harness session without `AW_AGENT`.** When `aw` sees it runs inside a harness
   (`CLAUDECODE`, `CODEX_*`) and no `AW_AGENT` is set, `decision answer`, `todo done` and `inbox list --of` fail with
   `forbidden` unless `AW_OWNER=1`. The owner's own terminal is unaffected. It guards the CLI only; the owner decides
-  mostly in the UI, whose path to the service is an open question.
+  mostly in the UI, whose path to the service is an open question. (amended by D84: the guard protects answering
+  and completing items addressed to `@owner`, not a fixed command list)
 
 ## Proposed: the service API (2027-01-01, pending the owner's review)
 
@@ -240,14 +244,46 @@ From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not dec
   `aw message`, `aw ask`, `aw ls`, `aw decide`, ...) are near misses whose error names the right command. Usage
   errors are counted by what was typed, as a metric the Operations Manager curates to add aliases or better hints.
 
-## Proposed: sub-agent identity (2027-01-01, pending the owner's review)
+## Sub-agents, handles, permissions (2027-01-01)
 
-From [research/subagent-identity.md](research/subagent-identity.md).
+From [research/subagent-identity.md](research/subagent-identity.md) and the review of cli.md and api.md.
 
 - **D80. Sub-agent enforcement per harness, starting with Claude Code** (amends D15). The Claude Code adapter
   installs a `PreToolUse` hook (`Bash|Monitor`) that marks commands run by a sub-agent with
-  `AW_SUBAGENT=<agent_id>` and `AW_SUBAGENT_TYPE`, and denies plain `aw` write commands from sub-agents; `aw`
-  refuses owner-facing and messaging commands when `AW_SUBAGENT` is set (cli.md section 5). The runner derives
-  sub-agent status from the stream (`task_started`, `task_notification`); `aw status sub` stays for labels and
-  results. The runner's settings refuse inbound cross-session messages. Harnesses without such hooks stay
-  prompt-enforced. A fail-closed per-call ticket is the next step if a fail-open path matters.
+  `AW_SUBAGENT=<agent_id>` and `AW_SUBAGENT_TYPE=<type>`, and denies plain `aw` write commands a sub-agent is not
+  granted; `aw` and the service then apply the sub-agent's grants (D81). The runner derives sub-agent status from
+  the stream (`task_started`, `task_notification`); `aw status sub` stays for labels and results. The runner's
+  settings refuse inbound cross-session messages. Harnesses without such hooks stay prompt-enforced. A fail-closed
+  per-call ticket is the later step.
+- **D81. Sub-agent rights come from the kind of sub-agent** (the hook's `agent_type`), set per instance in
+  `team.toml` (`[agents.em.subagents]`, for example `default = ["read", "progress"]`, `builder = ["read",
+  "progress", "reply"]`, `fork = ["read", "progress", "reply", "send", "post"]`), never carried in context. `read`:
+  inbox, threads, status, schedules, never consuming (D55). `progress`: its own progress line under the parent's
+  status ("@em -> b1 (builder): running tests"). `reply`, `send`, `post`: writes on the parent's behalf, always
+  attributed as "@em (via b1, builder)" (author `@em`, `data.via` with label or agent id and type). Never for a
+  sub-agent: answering decisions, completing to-dos, consuming the parent's inbox, team, service and core
+  operations, `init`, `open`. `post` reaches the owner, so it is in no default except `fork`; the owner decides per
+  instance (a caveat to principle 5), and the Operations Manager tunes grants (principle 4). Without a hook the
+  sub-agent looks like its parent and the rule is prompt-enforced. The goal is to empower delegation.
+- **D82. Handles are written `@em`** everywhere a person or agent reads or writes one: CLI output in all three
+  modes (JSON values included: `"author": "@em"`), help, examples, docs, bodies (mentions, D41) and the UI. The
+  owner is `@owner`; a sub-agent is `@em/b1` (labels are unique only within the parent). The bare form `em` is
+  always accepted as input (CLI arguments, API request fields), but docs and examples use `@em`. Names in config or
+  the system stay bare: env vars (`AW_AGENT=em`), the `AW-Agent` header value, `team.toml` keys (`[agents.em]`),
+  file and unit names (`roles/em.md`, `agent-works-runner@<i>-em`). Writes and detail views show the title next to
+  the handle (D76): "@om (Operations Manager)".
+- **D83. Python stays, with start-up targets measured on the box** (Nix Python 3.13): interpreter start 10 ms, with
+  the modules the CLI needs 50 ms, an inbox query over 20k rows 0.06 ms, the hand-off to the instance venv one more
+  start (~50 ms). The home view targets 150 ms p95 (warm, service up) with 300 ms the hard limit; `--version`
+  100 ms and `--help` 150 ms stay. The OM edits the core, agents edit Python reliably, there is no build step, and
+  load is far below the limits. If start-up ever matters, only the thin CLI (D77) would be rewritten (Go or Rust),
+  because the API is its contract (D57).
+- **D84. Permissions on items go by relationship, not by identity kind** (amends D48). The recipient answers a
+  decision and marks a to-do done (usually `@owner`, but any named agent another agent asked); the author
+  withdraws its own open decision or to-do; a recipient consumes its own row (D72); participants reply in a
+  thread. `aw post decision` and `aw post todo` take `--to <@agent>` (default `@owner`), so agents may ask each
+  other. Rules by kind stay only where they are about the kind: the owner does not post updates, watchers only
+  emit events and record metrics, agents' operational commands need `--reason`, `init` and `open` are owner-only,
+  sub-agents per D81. D56's guard now protects answering and completing items addressed to `@owner`. The owner's
+  queues show what is addressed to `@owner`; `aw decision list` and `aw todo list` show the open ones addressed to
+  you (`--by` for authored).

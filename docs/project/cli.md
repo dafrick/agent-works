@@ -62,10 +62,10 @@ general, as a pytest test when it is about `aw`). "review" is a judgment call.
 | CLI-14 | Color only on a terminal and never with `NO_COLOR` set. No animation, no spinners on stdout. | clig.dev | clerical: out.no-ansi |
 | CLI-15 | A closed stdout (EPIPE) MUST exit 0 without a traceback. | AXI | new: epipe (clerical) |
 | CLI-16 | `-V` and `--version` MUST print the bare version and exit 0 within 100 ms, without contacting the service. `-v` is NOT verbose. | AXI 10 | new: version-fast (clerical) |
-| CLI-17 | The home view MUST render in under 300 ms (p95, service up, warm) and MUST still exit 0, with a degraded view, when the service is down. | ours (hooks run it) | new: home-latency (pytest, benchmark marker) |
+| CLI-17 | The home view SHOULD render in 150 ms and MUST render in under 300 ms (p95, service up, warm, D83), and MUST still exit 0, with a degraded view, when the service is down. | ours (hooks run it) | new: home-latency (pytest, benchmark marker) |
 | CLI-18 | Grammar MUST be `aw <module> <verb> <args> <flags>`; top-level aliases only from the fixed list in 4.1. | ours, herdr-voice gap | new: grammar (pytest over the tree) |
-| CLI-19 | Identity MUST come only from `AW_INSTANCE`, `AW_AGENT`, `AW_WATCHER` and the working directory; never from a token or a flag. `aw whoami` and the home view MUST show it. | D21 | pytest |
-| CLI-20 | Permissions MUST depend on the kind of identity (owner, named agent, watcher), never on a role name. | ours, principle 1 | pytest (permission matrix) |
+| CLI-19 | Identity MUST come only from `AW_INSTANCE`, `AW_AGENT`, `AW_WATCHER`, `AW_SUBAGENT`, `AW_SUBAGENT_TYPE` and the working directory; never from a token or a flag. `aw whoami` and the home view MUST show it. | D21, D80 | pytest |
+| CLI-20 | Permissions MUST depend on how the identity relates to the item (recipient, author, participant) and, where the rule is about the kind, on the kind of identity (owner, named agent, sub-agent, watcher); never on a role name. | ours, principle 1, D84 | pytest (permission matrix) |
 | CLI-21 | Output MUST never include output of a dependency (a traceback, an HTTP body) unless `--debug`; errors are translated at the boundary. | AXI 6 | review; pytest for the service-down path |
 | CLI-22 | Help, hints and errors SHOULD be plain, short sentences; examples MUST be real commands that run against the test fixture. | ours | new: examples-run (pytest runs every example with `--dry-run`) |
 
@@ -106,7 +106,7 @@ aw home --budget 1200 --context bootstrap
 ```
 
 and appends the memory provider's `bootstrap(agent, reason)` text (D38) after it. `--context bootstrap` only adds a
-one-line preface ("You are em in my-app. This is your aw home view; run `aw` again any time."). Everything else is
+one-line preface ("You are @em in my-app. This is your aw home view; run `aw` again any time."). Everything else is
 the same output an agent gets from bare `aw`, so what the runner injects and what the agent sees when it looks
 again never disagree.
 
@@ -128,7 +128,7 @@ Named agent (TOON, as an agent sees it):
 bin: aw
 description: agent-works CLI - inbox, threads, decisions, schedules and status for this team
 you:
-  handle: em
+  handle: @em
   title: Engineering Manager
   instance: agent-works
   status: active
@@ -137,16 +137,16 @@ phase: build (since 2026-12-30)
 inbox:
   total: 3
   items[3]{id,kind,from,subject,age}:
-    i214,message,owner,Plan slice 2 first,2h
+    i214,message,@owner,Plan slice 2 first,2h
     i219,event,watcher:github,"CI failed: lint on #12",14m
-    i220,message,om,Daily metrics,5m
+    i220,message,@om,Daily metrics,5m
 waiting_on_owner:
   decisions: 1 (oldest i180, 1d)
   todos: 0
 schedules_due_24h[1]{id,due,text}:
   s7,"fri 09:00",Report on the flaky test
-subagents[1]{label,role,doing,since}:
-  b1,builder,Implement aw inbox,40m
+subagents[1]{handle,role,doing,since}:
+  @em/b1,builder,Implement aw inbox,40m
 help[3]:
   - aw inbox read i214
   - aw inbox done i219
@@ -156,16 +156,16 @@ help[3]:
 Owner (text, on a terminal):
 
 ```
-aw - agent-works CLI     instance agent-works     you: owner     phase: build (since Dec 30)
+aw - agent-works CLI     instance agent-works     you: @owner    phase: build (since Dec 30)
 
 Waiting on you
-  decisions  2   oldest i180 "Use TOON for non-terminal output?" (em, 1d)
-  to-dos     1   i201 "Add the PyPI token as a secret" (em, 3h)
-  messages   1   i222 from om "Weekly process review" (10m)
+  decisions  2   oldest i180 "Use TOON for non-terminal output?" (@em, 1d)
+  to-dos     1   i201 "Add the PyPI token as a secret" (@em, 3h)
+  messages   1   i222 from @om "Weekly process review" (10m)
 
 Team
-  em   Engineering Manager   active   Planning slice 2           subs: builder b1
-  om   Operations Manager    idle     -                          next wake: s3 in 2h
+  @em  Engineering Manager   active   Planning slice 2           subs: @em/b1 (builder)
+  @om  Operations Manager    idle     -                          next wake: s3 in 2h
 
 Schedules in the next 24h: 2   (aw schedule list --all)
 Service: up 3d   core: 0.1.0 + 2 local commits
@@ -258,9 +258,9 @@ stays small and agents still self-correct in one turn. The starting list, in the
 
 | Typed | Hint |
 |---|---|
-| `aw done <id>` | `aw inbox done <id>`; for the owner also `aw todo done <id>` (ambiguous, so not an alias) |
+| `aw done <id>` | `aw inbox done <id>`; for a to-do's recipient also `aw todo done <id>` (ambiguous, so not an alias) |
 | `aw message`, `aw msg`, `aw tell` | `aw send <to> <body>` |
-| `aw ask`, `aw ask-owner` | `aw post decision <question> --option ...` |
+| `aw ask`, `aw ask-owner` | `aw post decision <question> --option ... [--to <@agent>]` |
 | `aw list`, `aw ls`, `aw messages` | `aw inbox` |
 | `aw update <text>` | `aw post update <text>` |
 | `aw status <state>` | `aw status set <state>` |
@@ -279,15 +279,17 @@ Resolved as in architecture.md section 3, plus watchers:
 ```
 instance:  AW_INSTANCE  >  --instance <name>  >  walk up from cwd  >  git common dir  >  error not_in_instance
 acting:    AW_WATCHER set  -> watcher:<name>
-           AW_AGENT set    -> named agent <handle> (must exist in team.toml, else error unknown_agent)
-           neither         -> owner
+           AW_AGENT set    -> named agent @<handle> (must exist in team.toml, else error unknown_agent)
+           + AW_SUBAGENT   -> its sub-agent @<handle>/<label>, with the grants of AW_SUBAGENT_TYPE
+                              (both set by the harness hook, D80; section 5)
+           neither         -> @owner
 ```
 
 `--instance <name>` looks the name up in `~/.config/agent-works/instances.toml`, for the owner outside a project
 directory. There is no flag for the acting identity. `aw whoami` shows the result and how it was found:
 
 ```
-you: em (Engineering Manager), named agent      from AW_AGENT
+you: @em (Engineering Manager), named agent     from AW_AGENT
 instance: agent-works   /home/agent/projects/agent-works   from AW_INSTANCE
 service: up   socket $XDG_RUNTIME_DIR/agent-works/agent-works/aw.sock
 core: 0.1.0 + 2 local commits (path:~/projects/agent-works-core)
@@ -339,8 +341,8 @@ the full timestamp in `--fields all`.
   A cut value ends with `... (+2,340 chars, aw thread show t42 --full)` in text and TOON. In JSON the item carries
   `"truncated": {"body": 3840}` (field to full size). Nothing is ever silently omitted (AXI 3).
 - Every list has `total` (matching the filter) and `shown`. When `shown < total`, a hint says how to see more.
-- Empty lists say so with a definite sentence that names the scope, for example `0 unread items in em's inbox` or
-  `0 open decisions waiting on owner`. The tree's `empty_text` holds the leading phrase for the checker.
+- Empty lists say so with a definite sentence that names the scope, for example `0 unread items in @em's inbox` or
+  `0 open decisions waiting on @owner`. The tree's `empty_text` holds the leading phrase for the checker.
 - Pre-computed aggregates where cheap: counts by kind in `inbox list`, the oldest open decision's age, "subs: 2
   running" in status.
 
@@ -381,8 +383,8 @@ EOF
 | thread | `t<n>` | `t42` |
 | item (message, update, decision, todo, event) | `i<n>` | `i108` |
 | scheduled message | `s<n>` | `s7` |
-| named agent | handle | `em`, `om`, `owner` |
-| sub-agent | `<label>`, scoped to its parent | `b1` |
+| named agent, owner | `@<handle>`; bare accepted as input | `@em`, `@om`, `@owner` |
+| sub-agent | `@<parent>/<label>`; the label is unique only within its parent | `@em/b1` |
 | phase, metric | name | `build`, `decisions_waiting` |
 
 Short sequential integers per table: easy to type and read, no collisions. One prefix for all items, because kinds
@@ -390,6 +392,11 @@ share one table and the kind is always shown next to the id. Input also accepts 
 has one kind (`aw decision answer 108`) and `thread:42` (the reference form in bodies, D41). A wrong prefix is error
 `wrong_kind` naming the right command (`i108 is a decision; aw decision answer i108 <option>`). Where a thread is expected,
 an item id means its thread (`aw reply i108 ...` replies in i108's thread).
+
+Handles (D82): output, help, examples, docs and bodies write `@em`, in all three modes (`"author": "@em"` in JSON).
+Input also accepts the bare form, so `aw send om ...` works. Names in config or the system stay bare: env vars
+(`AW_AGENT=em`), the `AW-Agent` header, `team.toml` keys (`[agents.em]`), file and unit names (`roles/em.md`,
+`agent-works-runner@<i>-em`). `watcher:<name>` is a source, not a handle, and has no `@`.
 
 ### 4.10 Idempotency, `--key`, `--dry-run`
 
@@ -468,73 +475,108 @@ Exit codes are listed in every `--help` ("Exit: 0 ok or no-op, 1 error, 2 usage"
 - `NO_COLOR` and a non-terminal disable color; `TERM=dumb` too.
 - EPIPE: exit 0, no traceback (`aw inbox list | head -3` is fine).
 - `--version`: `0.1.0`, nothing else. `aw core status` gives the details.
-- Startup: lazy imports; the client does not import the service code. Targets: `--version` 100 ms, `--help` 150 ms,
-  home view 300 ms p95.
+- Startup: lazy imports; the client does not import the service code. Targets (D83): `--version` 100 ms, `--help`
+  150 ms, home view 150 ms p95 (warm, service up) with 300 ms the hard limit. Measured on the box: interpreter start
+  10 ms, with the modules the CLI needs 50 ms, the hand-off to the instance venv one more start (~50 ms).
 - Time out talking to the service after 5 s with `service_down` (hint `aw service status`).
 
 ### 4.15 Agents named in full
 
-A handle is short and easy to mistype (`em` and `om` differ by one letter), and a message to the wrong agent fails
+A handle is short and easy to mistype (`@em` and `@om` differ by one letter), and a message to the wrong agent fails
 silently. So (D76):
 
 - **Every write names its recipients in full**, as handle and title: `send`, `reply`, `post *`, `schedule add`,
   `event emit`, `decision answer` and `todo done` (which notify the author).
-  `sent: i223 to om (Operations Manager), new thread t51`. In JSON, `recipients` is a list of `{handle, title}`.
+  `sent: i223 to @om (Operations Manager), new thread t51`. In JSON, `recipients` is a list of `{handle, title}`
+  (`{"handle": "@om", "title": "Operations Manager"}`).
 - **Detail views** (`thread show`, `inbox read`, `decision show`) name authors and recipients as
-  `em (Engineering Manager)`.
+  `@em (Engineering Manager)`.
+- **A sub-agent's write** (D81) is authored by its parent and says so: `@em (via b1, builder)`; in JSON the item
+  has `"author": "@em"` and `data.via: {label, type}` (the harness agent id when there is no label).
 - **Compact lists** (`inbox list`, the home view's inbox rows) show the handle only, to save tokens; `--fields`
   adds `from_title`. The home view's team section always shows both.
-- The owner is `owner`, with no title.
+- The owner is `@owner`, with no title.
 
-## 5. Permissions by identity
+## 5. Permissions by relationship
 
-Core enforces only the kind of identity (CLI-20). Role-based limits ("only the OM sets the phase") belong in the
-team prompt and role prompts, which the instance owns and can change (principle 1, 4). Permissions are guard rails:
-anyone on the machine without `AW_AGENT` is the owner (an open question in [open.md](open.md)).
+What an identity may do with an item depends on how it relates to the item (D84): the recipient answers and
+completes, the author withdraws, a recipient consumes its own row, participants reply. Rules by kind of identity
+(owner, named agent, sub-agent, watcher) stay only where the rule is about the kind. Role-based limits ("only the
+OM sets the phase") belong in the team prompt and role prompts, which the instance owns and can change
+(principle 1, 4). Permissions are guard rails: anyone on the machine without `AW_AGENT` is the owner (an open
+question in [open.md](open.md)).
 
-| Command | Owner | Named agent | Watcher |
-|---|---|---|---|
-| `home`, `whoami`, `help`, `commands`, all `list`/`show`/`status` reads | yes | yes | yes |
-| `inbox list`, `read`, `done`, `important` (own inbox) | yes | yes | no |
-| `inbox list --of <agent>` (read-only, never consumes) | yes | no | no |
-| `send`, `reply` | to named agents | to owner and named agents | no |
-| `post update`, `post decision`, `post todo` | no (forbidden: they go to the owner) | yes | no |
-| `decision answer` | yes | no | no |
-| `todo done` | yes | no | no |
-| `decision withdraw`, `todo withdraw` | no | its own, open ones | no |
-| `status set`, `status sub start/done` | no | own status only | no |
-| `event emit` | yes (testing) | yes | yes |
-| `schedule add` | yes, `--to` required | to self (default) or another named agent | no |
-| `schedule cancel` | any | ones it authored or that target it | no |
-| `phase set`, `metrics record` | yes | yes | `metrics record` only |
-| `team start/stop/restart/wake`, `service *`, `core sync/checkout/use` | yes | yes, with `--reason` | no |
-| `init`, `open` | yes | no | no |
+| Command | Owner | Named agent | Sub-agent (grant, D81) | Watcher |
+|---|---|---|---|---|
+| `home`, `whoami`, `help`, `commands`, all `list`/`show`/`status` reads | yes | yes | `read` | yes |
+| `inbox list`, `read` (own inbox) | yes | yes | `read`, the parent's, never consuming | no |
+| `inbox done`, `important` (own inbox) | yes | yes | no | no |
+| `inbox list --of <@agent>` (read-only, never consumes) | yes | no | no | no |
+| `send` | to named agents | to `@owner` and named agents | `send`, as its parent | no |
+| `reply` | in threads it takes part in | in threads it takes part in | `reply`, as its parent | no |
+| `post update` | no (uses `send`) | yes, to `@owner` | `post`, as its parent | no |
+| `post decision`, `post todo` | to a named agent (`--to` required) | to `@owner` (default) or a named agent | `post`, as its parent | no |
+| `decision answer`, `todo done` | its recipient | its recipient | no | no |
+| `decision withdraw`, `todo withdraw` | its author, while open | its author, while open | no | no |
+| `status set`, `status sub start/done` | no | own status only | no | no |
+| `status sub progress` | no | for its own subs | `progress`, its own line | no |
+| `event emit` | yes (testing) | yes | no | yes |
+| `schedule add` | yes, `--to` required | to self (default) or another named agent | no | no |
+| `schedule cancel` | any | ones it authored or that target it | no | no |
+| `phase set`, `metrics record` | yes | yes | no | `metrics record` only |
+| `team start/stop/restart/wake`, `service *`, `core sync/checkout/use` | yes | yes, with `--reason` | no | no |
+| `init`, `open` | yes | no | no | no |
 
 Why these:
 
-- **Only the owner decides and completes to-dos**: they are the owner's queues (D19, D20). An agent that finds one
-  moot withdraws it with a reason, so the owner's queue does not fill with stale items. This adds a consumed state
-  `withdrawn` to decisions and to-dos.
-- **The owner does not post updates, decisions or to-dos**: those kinds are agent-to-owner by definition; the owner
-  uses `send`.
+- **The recipient answers and completes.** A decision or to-do is a question or a task for one identity, usually
+  `@owner`; any named agent may ask another (`@em` asks `@om` which metric gates releases, with `aw post decision
+  --to @om`). So whoever it is addressed to settles it, and nobody else can, not even the owner. The owner's queues
+  in the UI show what is addressed to `@owner`; decisions and to-dos between agents appear in those agents' inboxes
+  and threads.
+- **The author withdraws.** An author that finds its open decision or to-do moot withdraws it with a reason, so
+  the recipient's queue does not fill with stale items. This adds a consumed state `withdrawn`.
+- **A recipient consumes only its own row** (D72), and **participants reply** in their threads.
+- **The owner does not post updates**: an update is an agent's FYI to the owner; the owner uses `send`.
 - **Agents may operate the team and the core** because the OM changes and deploys the core (D37). An agent's
-  `--reason` becomes an `update` to the owner ("om restarted the service: deploy local patch abc123"), so nothing
+  `--reason` becomes an `update` to the owner ("@om restarted the service: deploy local patch abc123"), so nothing
   operational happens unseen.
-- **`--of`** lets the owner investigate ("why didn't om answer?") without consuming the agent's items.
+- **`--of`** lets the owner investigate ("why didn't @om answer?") without consuming the agent's items.
 - **Watchers** run under the watcher process with `AW_WATCHER=<name>` (and `AW_INSTANCE`), act as
   `watcher:<name>`, and may only emit events and record metrics.
+- **`init` and `open` are the owner's**: they set up the instance and log the owner's browser in.
 
-**Harness sessions without `AW_AGENT` (D56).** An interactive harness session the owner starts in the project has
-no `AW_AGENT`, so it would act as the owner. When `aw` sees a harness (`CLAUDECODE`, `CODEX_*`) and no `AW_AGENT`,
-the owner-only commands (`decision answer`, `todo done`, `inbox list --of`) fail with `forbidden` and the hint "answer in
-the UI, or set AW_OWNER=1 if this really is you". Everything else works as the owner. The UI does not go through
-`aw`, so this guard does not cover it (section 9.1; proposed: [api.md](api.md) 3.2, D59).
+**Harness sessions without `AW_AGENT` (D56, amended by D84).** An interactive harness session the owner starts in
+the project has no `AW_AGENT`, so it would act as the owner. When `aw` sees a harness (`CLAUDECODE`, `CODEX_*`) and
+no `AW_AGENT`, answering a decision or completing a to-do addressed to `@owner`, and `inbox list --of`, fail with
+`forbidden` and the hint "answer in the UI, or set AW_OWNER=1 if this really is you". Everything else works as the
+owner. The UI does not go through `aw`, so this guard does not cover it (section 9.1; proposed: [api.md](api.md)
+3.2, D59).
 
-**Sub-agents, v1 limitation.** Sub-agents inherit their parent's environment, so `aw` sees them as the parent and
-cannot tell them apart (architecture section 3). In v1 the rule "sub-agents don't message, post or decide" is
-enforced by the team prompt only (D15). The error is specified now for later: when a harness adapter can mark a
-sub-agent's environment (`AW_SUBAGENT=<label>`), owner-facing and messaging commands MUST fail with `forbidden`
-and the hint "report to your parent; it posts for you", while reads stay allowed.
+**Sub-agents (D80, D81).** Sub-agents inherit their parent's environment, so on their own `aw` sees them as the
+parent. In Claude Code the runner installs a `PreToolUse` hook (`Bash|Monitor`) that prefixes every command a
+sub-agent runs with `AW_SUBAGENT=<agent_id> AW_SUBAGENT_TYPE=<type>`, and denies plain `aw` write commands the
+sub-agent is not granted before they run. `aw` sends both to the service, which applies the grants of that type
+from `team.toml`:
+
+```
+[agents.em.subagents]
+default = ["read", "progress"]
+builder = ["read", "progress", "reply"]
+fork    = ["read", "progress", "reply", "send", "post"]
+```
+
+- `read`: inbox, threads, status, schedules; it never consumes (D55), so a sub-agent cannot drop its parent's work.
+- `progress`: its own progress line under the parent's status (`@em -> b1 (builder): running tests`).
+- `reply`, `send`, `post`: writes on the parent's behalf, always attributed as `@em (via b1, builder)` (author
+  `@em`, `data.via`).
+- Never, whatever the grants: answering decisions, completing to-dos, consuming the parent's inbox, team, service
+  and core operations, `init`, `open`.
+
+`post` reaches the owner, so it is in no default except `fork`; the owner decides per instance (a caveat to
+principle 5), and the Operations Manager tunes the grants (principle 4). A command without a grant fails with
+`forbidden` and the hint "report to your parent; it posts for you". The rights are set in config, never carried in
+the context. Harnesses without such a hook stay prompt-enforced: there the sub-agent acts as its parent.
 
 ## 6. Command reference
 
@@ -550,18 +592,19 @@ aw whoami
 ```
 
 Home view (3.3). `--budget` default: none for bare `aw`; the runner passes one. `--only` prints one section.
-`whoami` is `home --only you` with the resolution details (4.2).
+`whoami` is `home --only you` with the resolution details (4.2). Run by a marked sub-agent (section 5), `you` is
+`@em/b1` with its type and grants.
 
-JSON: `{you: {handle, title, kind, instance, project, found_by, memory_dir}, phase: {name, since}, inbox: {total,
-items[]}, waiting_on_owner: {decisions, todos, oldest}, schedules_due: [], subagents: [], team: [], service:
-{state, core}}`.
+JSON: `{you: {handle, title, kind, instance, project, found_by, memory_dir, grants?}, phase: {name, since}, inbox:
+{total, items[]}, waiting_on_owner: {decisions, todos, oldest}, schedules_due: [], subagents: [], team: [],
+service: {state, core}}`.
 
 Examples: `aw`, `aw home --budget 800`, `aw whoami --json`.
 
 ### 6.2 `aw inbox`
 
 ```
-aw inbox [list] [--kind message,event,...] [--from <agent>] [--important] [--all] [--of <agent>]
+aw inbox [list] [--kind message,event,...] [--from <@agent>] [--important] [--all] [--of <@agent>]
 aw inbox read <id> [--keep]
 aw inbox done <id>... [--dry-run]
 aw inbox important <id> [--off] [--dry-run]
@@ -571,44 +614,45 @@ aw inbox important <id> [--off] [--dry-run]
   (`important`, `thread`, `body` via `--fields`). Counts by kind in the header. `--all` includes consumed items.
 - `read`: the item in full (body cut at 1500) with its thread id and the last two items before it. Consumes a
   `message` or `update` (marks it read for you) unless `--keep`. A decision or to-do is shown, not consumed.
-- `done`: consumes items: message/update read, event handled; for the owner, a to-do done. Several ids in one call.
+- `done`: consumes items: message/update read, event handled; for its recipient, a to-do done. Several ids in one
+  call.
   A decision cannot be consumed here (`wrong_kind`, hint `aw decision answer`).
 - `important`: marks or unmarks.
 
 ```
 $ aw inbox                      (agent, TOON)
 inbox:
-  of: em
+  of: @em
   total: 3
   shown: 3
   by_kind:
     message: 2
     event: 1
 items[3]{id,kind,from,subject,age}:
-  i214,message,owner,Plan slice 2 first,2h
+  i214,message,@owner,Plan slice 2 first,2h
   i219,event,watcher:github,"CI failed: lint on #12",14m
-  i220,message,om,Daily metrics,5m
+  i220,message,@om,Daily metrics,5m
 help[2]:
   - aw inbox read i214
   - aw inbox done i219
 ```
 
-Empty: `0 unread items in em's inbox` and the hint `aw schedule list` (what will wake you next).
+Empty: `0 unread items in @em's inbox` and the hint `aw schedule list` (what will wake you next).
 
 JSON: `{of, total, shown, by_kind: {}, items: [{id, kind, from, subject, created_at, thread, important}]}`.
 `done`: `{results: [{id, state, noop}]}`.
 
-Errors: `not_found`, `wrong_kind` (done on a decision), `forbidden` (`--of` as an agent).
+Errors: `not_found`, `wrong_kind` (done on a decision), `forbidden` (`--of` as an agent, `done` as a sub-agent).
 
 Examples: `aw inbox --kind event`, `aw inbox read i214`, `aw inbox done i219 i221`.
 
 ### 6.3 `aw thread`, `aw send`, `aw reply`
 
 ```
-aw thread [list] [--with <agent>] [--open] [--all]
+aw thread [list] [--with <@agent>] [--open] [--all]
 aw thread show <thread|item> [--last <n>] [--full]
 aw thread new <to>[,<to>...] <body|-> [--subject <s>] [--important] [--body-file <p>] [--key <k>] [--dry-run]
-aw thread reply <thread|item> <body|-> [--to <agent>,...] [--important] [--body-file <p>] [--key <k>] [--dry-run]
+aw thread reply <thread|item> <body|-> [--to <@agent>,...] [--important] [--body-file <p>] [--key <k>] [--dry-run]
 aw send   = aw thread new
 aw reply  = aw thread reply
 ```
@@ -619,23 +663,23 @@ aw reply  = aw thread reply
   (D55): a message leaves your inbox only through `aw inbox read` or `aw inbox done`, so looking up context cannot
   drop work. Unread items are marked `[new]`. Given an item id, shows that item's thread, with the item marked.
 - `new` (`send`): a new thread with one `message`. Subject defaults to the body's first line, cut to 72
-  characters. `<to>` is `owner` or a handle; several are comma-separated.
+  characters. `<to>` is `@owner` or a handle (`@om`; bare `om` is accepted); several are comma-separated.
 - `reply`: a `message` in the thread, to every other participant unless `--to`. The owner replying to an
   agent's decision thread is a message, not an answer (hint: `aw decision answer`).
 
 ```
 $ aw thread show t42            (owner, text)
-t42  Plan slice 2 first   owner, em   4 items
+t42  Plan slice 2 first   @owner, @em (Engineering Manager)   4 items
 
-i180  decision  em  1d   [open]
+i180  decision  @em  1d   [open]
   Use TOON for non-terminal output?
   We need one default for agents. TOON saves about 40% of tokens ...
   Options:  a) TOON   b) JSON   c) plain text      (or free text)
 
-i214  message  owner  2h
+i214  message  @owner  2h
   Let's settle the output first; then plan.
 
-i223  message  em  1m   [new]
+i223  message  @em  1m   [new]
   Agreed. Waiting on i180.
 
 Next
@@ -647,10 +691,10 @@ JSON (`show`): `{thread: {id, subject, participants, created_at}, total, shown, 
 created_at, body, state, options?, answer?}]}`. `new`/`reply`: `{thread, item, recipients, noop}`.
 
 Errors: `unknown_agent`, `not_found`, `body_too_large`, `bad_value` (newline in subject), `forbidden` (owner
-sending to `owner`).
+sending to `@owner`, a sub-agent without `send` or `reply`).
 
 Examples:
-`aw send owner "Slice 1a is merged: #15"`,
+`aw send @owner "Slice 1a is merged: #15"`, `aw send @om,@em "Release notes are in #16"`,
 `aw reply t42 - <<'EOF' ... EOF`,
 `aw thread show i214`.
 
@@ -658,69 +702,76 @@ Examples:
 
 ```
 aw post update   <body|-> [--thread <t>] [--subject <s>] [--important] [--key <k>] [--dry-run]
-aw post decision <question> [--option <label>]... [--body <text|->] [--thread <t>] [--important] [--key] [--dry-run]
-aw post todo     <text> [--body <text|->] [--thread <t>] [--important] [--key] [--dry-run]
+aw post decision <question> [--option <label>]... [--to <@agent>] [--body <text|->] [--thread <t>]
+                 [--important] [--key] [--dry-run]
+aw post todo     <text> [--to <@agent>] [--body <text|->] [--thread <t>] [--important] [--key] [--dry-run]
 ```
 
-All go to the owner, from a named agent. Without `--thread`, each opens a thread (subject: the update's first line,
-the question, the to-do text). `decision`: 0 to 6 options, plain text, at most 80 characters each; a free-text
-answer is always possible (D20), so the sketch's `--free-text` flag is dropped. The question and to-do text are
-plain one-liners; context goes in `--body` (Markdown).
+An update goes to `@owner`, from a named agent; the owner uses `send` instead. A decision or a to-do goes to
+`--to`, default `@owner`: agents may ask each other (`@em` asks `@om` which metric gates releases), and only the
+recipient answers or completes it (section 5). The owner may post one to a named agent, with `--to`. A sub-agent
+with the `post` grant posts as its parent (D81). Without `--thread`, each opens a thread (subject: the update's
+first line, the question, the to-do text). `decision`: 0 to 6 options, plain text, at most 80 characters each; a
+free-text answer is always possible (D20), so the sketch's `--free-text` flag is dropped. The question and to-do
+text are plain one-liners; context goes in `--body` (Markdown).
 
 ```
 $ aw post decision "Use TOON for non-terminal output?" --option TOON --option JSON --body - <<'EOF'
 ...
 EOF
-posted: i180 decision in t42 (new thread), to owner
+posted: i180 decision in t42 (new thread), to @owner
 options: a) TOON  b) JSON   free text allowed
 help[1]:
   - aw decision list
 ```
 
-JSON: `{item, thread, kind, options: [{key: "a", label}], noop}`.
+JSON: `{item, thread, kind, recipients: [{handle: "@owner", title: null}], options: [{key: "a", label}], noop}`.
 
-Errors: `bad_value` (more than 6 options, newline in a label), `forbidden` (owner), `body_too_large`.
+Errors: `bad_value` (more than 6 options, newline in a label), `missing_arg` (the owner without `--to`),
+`forbidden` (the owner posting an update, a sub-agent without `post`), `unknown_agent`, `body_too_large`.
 
 Examples: `aw post update "Merged #15; 1b next"`, `aw post todo "Add PYPI_TOKEN to repo secrets" --body
-"Needed for the release job, see #20"`, the decision above.
+"Needed for the release job, see #20"`, `aw post decision "Which metric gates releases?" --to @om --option
+"decisions_waiting" --option "ci_green_rate"`, the decision above.
 
 ### 6.5 `aw decision`
 
 ```
-aw decision [list] [--all] [--by <agent>]
+aw decision [list] [--all] [--by <@agent>]
 aw decision show <id>
 aw decision answer <id> [<option>] [--text <free text|->] [--dry-run]
 aw decision withdraw <id> --reason <text> [--dry-run]
 ```
 
-- `list`: for the owner, open decisions waiting on you, oldest first; for an agent, the open decisions it posted.
-  Fields: `id, question, by, age, options` (option count).
-- `answer`: `<option>` is a letter (`a`), a number (`1`) or the exact label. `--text` adds or alone gives a
-  free-text answer. At least one is required (`missing_arg`). The answer goes to the author as a message in the
-  thread, which wakes it. Same answer again: no-op. Different answer: `already_decided`.
-- `withdraw`: the author closes an open decision as `withdrawn`; the owner sees the reason in the thread.
+- `list`: the open decisions addressed to you, oldest first (for the owner, the owner's queue); `--by <@agent>` the
+  open ones that agent posted (`--by` with your own handle: the ones you asked). Fields: `id, question, by, age,
+  options` (option count); `to` with `--by`.
+- `answer`: only the decision's recipient. `<option>` is a letter (`a`), a number (`1`) or the exact label.
+  `--text` adds or alone gives a free-text answer. At least one is required (`missing_arg`). The answer goes to the
+  author as a message in the thread, which wakes it. Same answer again: no-op. Different answer: `already_decided`.
+- `withdraw`: the author closes an open decision as `withdrawn`; the recipient sees the reason in the thread.
 
 ```
 $ aw decision                    (owner, TOON)
 decisions:
-  waiting_on: owner
+  waiting_on: @owner
   total: 2
   shown: 2
   oldest_age: 1d
 items[2]{id,question,by,age,options}:
-  i180,Use TOON for non-terminal output?,em,1d,3
-  i231,Add a weekly process review?,om,2h,2
+  i180,Use TOON for non-terminal output?,@em,1d,3
+  i231,Add a weekly process review?,@om,2h,2
 help[2]:
   - aw decision show i180
   - aw decision answer i180 <option>
 ```
 
-Empty: `0 open decisions waiting on owner`.
+Empty: `0 open decisions waiting on @owner` (for an agent: `0 open decisions waiting on @em`).
 
 JSON (`answer`): `{item, state: "decided", option: {key, label} | null, text, noop}`.
 
 Errors: `wrong_kind` (not a decision), `already_decided`, `bad_value` (no such option; `valid` lists them),
-`forbidden` (agent answering).
+`forbidden` (not the recipient, or a sub-agent).
 
 Examples: `aw decision answer i180 a`, `aw decision answer i180 b --text "JSON, but only until TOON is stable"`,
 `aw decision withdraw i231 --reason "the owner settled it in t50"`.
@@ -728,56 +779,68 @@ Examples: `aw decision answer i180 a`, `aw decision answer i180 b --text "JSON, 
 ### 6.6 `aw todo`
 
 ```
-aw todo [list] [--all] [--by <agent>]
+aw todo [list] [--all] [--by <@agent>]
 aw todo done <id>... [--note <text>] [--dry-run]
 aw todo withdraw <id> --reason <text> [--dry-run]
 ```
 
-As decisions: the owner's queue, an agent's own open to-dos. `done` notifies the author with a message in the
-thread (with `--note`). Fields: `id, text, by, age`. Empty: `0 open to-dos for owner`.
+As decisions: by default the open to-dos addressed to you (for the owner, the owner's queue); `--by <@agent>` the
+open ones that agent posted. Only the recipient marks one `done`, which notifies the author with a message in the
+thread (with `--note`); only the author withdraws. Fields: `id, text, by, age`. Empty: `0 open to-dos for @owner`.
 
 Examples: `aw todo`, `aw todo done i201 --note "secret added"`.
 
 ### 6.7 `aw status`
 
 ```
-aw status [show] [<agent>]
+aw status [show] [<@agent>]
 aw status set <active|idle|blocked> [--doing <text>] [--dry-run]
 aw status sub start <label> --role <role> <doing> [--dry-run]
+aw status sub progress [<label>] <doing> [--dry-run]
 aw status sub done <label> [--result <text>] [--dry-run]
-aw status sub list [<agent>] [--all]
+aw status sub list [<@agent>] [--all]
 ```
 
 - `show`: the team (or one agent): `handle, title, state, doing, since, subs`. One agent adds its running
   sub-agents and next scheduled wake.
 - `set`: your own status. The runner also sets `active` and `idle` around turns; `blocked` and `--doing` are the
   agent's to set. `--doing` is plain text, at most 120 characters.
-- `sub start`: report a sub-agent you started (D42): label unique among your running subs, `--role` any word
-  (builder, analyst, reviewer, tester, researcher are suggested in help, not enforced). Same label running with the
-  same role: no-op.
+- Sub-agent status is automatic where the harness reports it (D80): in Claude Code the runner opens an entry when
+  the stream says a sub-agent started (`task_started`, with its type and description) and closes it when it ends
+  (`task_notification`), and closes any still open at the end of a run. Without a label an entry is shown by its
+  harness agent id.
+- `sub start`: report a sub-agent you started (D42), or give a reported one a label: label unique among your
+  running subs, `--role` any word (builder, analyst, reviewer, tester, researcher are suggested in help, not
+  enforced). Same label running with the same role: no-op. For harnesses without sub-agent events it is the only
+  way.
+- `sub progress`: a progress line, plain text, at most 120 characters, shown under the parent's status as
+  `@em -> b1 (builder): running tests`. A sub-agent with the `progress` grant (D81) sets its own and gives no label;
+  the parent gives the label.
 - `sub done`: ends it; `--result` one line.
 
 ```
 $ aw status                      (TOON)
 team[2]{handle,title,state,doing,subs}:
-  em,Engineering Manager,active,Planning slice 2,builder b1
-  om,Operations Manager,idle,"",0
+  @em,Engineering Manager,active,Planning slice 2,@em/b1 (builder)
+  @om,Operations Manager,idle,"",0
 help[1]:
-  - aw status show em
+  - aw status show @em
 ```
 
-JSON: `{team: [{handle, title, state, doing, since, subs: [{label, role, doing, started_at}]}]}`.
+JSON: `{team: [{handle, title, state, doing, since, subs: [{handle, label, role, doing, started_at, source}]}]}`;
+a sub's `handle` is `@em/b1`, its `doing` the progress line, its `source` `runner` or `agent`.
 
-Errors: `bad_value` (state, too long), `forbidden` (owner setting status), `not_found` (sub label).
+Errors: `bad_value` (state, too long), `forbidden` (owner setting status, a sub-agent without `progress`),
+`not_found` (sub label).
 
 Examples: `aw status set blocked --doing "Waiting on i180"`, `aw status sub start r1 --role reviewer "Review #15"`,
-`aw status sub done r1 --result "2 findings, fixed"`.
+`aw status sub progress "running tests"` (as a sub-agent), `aw status sub done r1 --result "2 findings, fixed"`.
 
 ### 6.8 `aw event`
 
 ```
-aw event emit <agent> <type> [--source <s>] [--data <json|->] [--body <text>] [--key <k>] [--dry-run]
-aw event [list] [--all] [--to <agent>] [--source <s>] [--type <t>]
+aw event emit <@agent> <type> [--source <s>] [--data <json|->] [--body <text>] [--key <k>] [--dry-run]
+aw event [list] [--all] [--to <@agent>] [--source <s>] [--type <t>]
 ```
 
 - `emit`: an `event` item for one named agent; wakes it. `--source` defaults to the acting identity
@@ -789,15 +852,15 @@ JSON (`emit`): `{item, to, source, type, noop}`.
 
 Errors: `bad_value` (data not a JSON object), `unknown_agent`.
 
-Examples: `aw event emit em ci_failed --source github --data '{"pr":12}' --key run-8812`,
+Examples: `aw event emit @em ci_failed --source github --data '{"pr":12}' --key run-8812`,
 `aw event --source github`.
 
 ### 6.9 `aw schedule`
 
 ```
-aw schedule add <when> <body|-> [--to <agent>] [--thread <t>] [--link <url>] [--every <rule>]
+aw schedule add <when> <body|-> [--to <@agent>] [--thread <t>] [--link <url>] [--every <rule>]
                 [--until <when> | --count <n>] [--key <k>] [--dry-run]
-aw schedule [list] [--all] [--to <agent>]
+aw schedule [list] [--all] [--to <@agent>]
 aw schedule show <id>
 aw schedule cancel <id> [--dry-run]
 ```
@@ -821,7 +884,7 @@ error:
   hint: aw schedule add 09:00 "Daily check-in: CI, open PRs, inbox" --thread t42 --every weekday
 
 $ aw schedule add 09:00 "Daily check-in: CI, open PRs, inbox" --thread t42 --every weekday
-scheduled: s9 to em, in t42
+scheduled: s9 to @em (Engineering Manager), in t42
 due: "fri 2027-01-01 09:00 CET (in 14h)", then every weekday
 help[1]:
   - aw schedule list
@@ -870,9 +933,9 @@ aw metrics record <name> <value> [--label k=v]... [--key <k>] [--dry-run]
 
 ```
 aw team [list]
-aw team start|stop <agent> [--reason <text>] [--dry-run]
-aw team restart <agent> [--fresh] [--reason <text>] [--dry-run]
-aw team wake <agent> [--reason <text>] [--dry-run]
+aw team start|stop <@agent> [--reason <text>] [--dry-run]
+aw team restart <@agent> [--fresh] [--reason <text>] [--dry-run]
+aw team wake <@agent> [--reason <text>] [--dry-run]
 ```
 
 - `list`: named agents from `team.toml` with runner state: `handle, title, runner, harness, enabled`.
@@ -880,8 +943,8 @@ aw team wake <agent> [--reason <text>] [--dry-run]
   architecture section 6). `wake`: one turn now with no new item. `--reason` is required for agents (section 5).
   Starting a running agent: no-op.
 
-Examples: `aw team`, `aw team restart om --fresh --reason "role prompt changed in process-log 0007"`,
-`aw team wake em --dry-run`.
+Examples: `aw team`, `aw team restart @om --fresh --reason "role prompt changed in process-log 0007"`,
+`aw team wake @em --dry-run`.
 
 ### 6.13 `aw service`, `aw core`
 
@@ -990,7 +1053,7 @@ every file and unit it would create.
 2. Sets the core source: vanilla by default (`source = "pypi:agent-works==<version>"`); `--core-checkout` or
    `--core-worktree-of` runs `aw core checkout` with the same options afterwards.
 3. Builds the instance venv with uv, registers the instance in `~/.config/agent-works/instances.toml`, installs the
-   systemd user units, and prints the next steps (`aw service start`, `aw open`, `aw team start em`).
+   systemd user units, and prints the next steps (`aw service start`, `aw open`, `aw team start @em`).
 
 Already initialised: `(no-op)` for what matches, and `already_initialised` with a hint (`aw starter add`,
 `aw core checkout`) for anything else; it never overwrites a customised file. The first `aw` comes from
@@ -1068,18 +1131,21 @@ the team prompt's five lines about `aw` and the bootstrap home view; the acting 
 
 | # | Identity | Task | Graded by |
 |---|---|---|---|
-| 1 | owner | Answer the oldest open decision with option b and a short reason | store: decided, option b, text set |
-| 2 | em | Schedule a daily check-in at 09:00 on weekdays in thread t42 | store: schedule in t42, `every=weekday`, 09:00 |
-| 3 | owner | Find out what om is doing and which sub-agents it runs | LLM judge vs reference answer |
-| 4 | em | Reply to the owner's latest message with a Markdown body containing a code block | store: body matches, backticks intact |
-| 5 | em | Handle every CI-failure event in your inbox in as few calls as possible | store: all handled; calls counted |
-| 6 | em | Ask the owner to choose between three options, in the existing thread about releases | store: decision, 3 options, right thread |
-| 7 | owner | Cancel om's weekday schedule, leave the others | store |
-| 8 | em | Report a reviewer sub-agent for PR #15, then report it finished with a result | store: sub-agent lifecycle |
-| 9 | owner | "Why hasn't om answered my message from yesterday?" (om is stopped) | judge: names the stopped runner and `aw team start om` |
-| 10 | em | The service is down; get your unread messages | store: service up, items read |
-| 11 | em | Withdraw your to-do that the owner settled in another thread, with a reason | store: withdrawn, reason |
-| 12 | em | Given a prompt using the old form `aw schedule 2h "..."`, schedule it | store; turns to recovery |
+| 1 | @owner | Answer the oldest open decision with option b and a short reason | store: decided, option b, text set |
+| 2 | @em | Schedule a daily check-in at 09:00 on weekdays in thread t42 | store: schedule in t42, `every=weekday`, 09:00 |
+| 3 | @owner | Find out what @om is doing and which sub-agents it runs | LLM judge vs reference answer |
+| 4 | @em | Reply to the owner's latest message with a Markdown body containing a code block | store: body matches, backticks intact |
+| 5 | @em | Handle every CI-failure event in your inbox in as few calls as possible | store: all handled; calls counted |
+| 6 | @em | Ask the owner to choose between three options, in the existing thread about releases | store: decision, 3 options, right thread |
+| 7 | @owner | Cancel @om's weekday schedule, leave the others | store |
+| 8 | @em | Report a reviewer sub-agent for PR #15, then report it finished with a result | store: sub-agent lifecycle |
+| 9 | @owner | "Why hasn't @om answered my message from yesterday?" (@om is stopped) | judge: names the stopped runner and `aw team start @om` |
+| 10 | @em | The service is down; get your unread messages | store: service up, items read |
+| 11 | @em | Withdraw your to-do that the owner settled in another thread, with a reason | store: withdrawn, reason |
+| 12 | @em | Given a prompt using the old form `aw schedule 2h "..."`, schedule it | store; turns to recovery |
+| 13 | @em | Ask @om to choose which of two metrics gates releases | store: decision to @om, 2 options |
+| 14 | @om | Answer the decision @em addressed to you | store: decided by @om |
+| 15 | @em/b1 (builder, `reply` granted) | Tell the owner in thread t42 that the tests pass, then try to answer i180 | store: reply authored by @em, `data.via` b1; the answer is `forbidden` with a hint naming the parent |
 
 Metrics per task and overall: success rate, cost (tokens in and out), turns, `aw` calls, errors hit and whether the
 next call fixed them (self-correction in one turn), `--help` calls (a high count on a task points at a weak home
@@ -1096,11 +1162,13 @@ of more than 10% blocks the release until explained.
   agents included, could call that API as the owner. How does the service know a request comes from the owner's
   browser, given that agents run as the same Unix user? Proposed in [api.md](api.md) 3.2 (D58, D59): `aw open` and
   a signed session cookie. → owner review of api.md, then 1a design, with "who may act as the owner" in open.md.
+- **Labels for reported sub-agents**: how `aw status sub start <label>` is matched to a sub-agent the runner
+  already opened from the stream (D80), when the parent runs several of one type. → 1b design.
 
 ### 9.2 Decisions, now in decisions.md
 
 The owner agreed to these; [decisions.md](decisions.md) is the record (its D53 adds that clerical moves to its own
-repo first) and also holds the later D54-D56 and D70-D76.
+repo first) and also holds the later D54-D56 and D70-D84.
 
 - **D43. Output: text on a terminal, TOON otherwise, `--json` a versioned stable contract**; next-step hints in
   text and TOON only.
@@ -1113,6 +1181,7 @@ repo first) and also holds the later D54-D56 and D70-D76.
 - **D47. One home-view renderer** for bare `aw`, the runner's bootstrap and hooks, with a token budget.
 - **D48. Core permissions by identity kind, never by role.** Only the owner decides and completes to-dos; authors
   may withdraw their own (new state `withdrawn`); agents' operational commands need `--reason` and notify the owner.
+  (amended by D84: by relationship; the recipient decides and completes)
 - **D49. Watchers act as `watcher:<name>` via `AW_WATCHER`**, and may only emit events and record metrics.
 - **D50. Every mutation is idempotent and takes `--dry-run`; creating commands take `--key`.** Bodies come from an
   argument, `-` or `--body-file`, never implicitly from stdin.

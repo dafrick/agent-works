@@ -29,7 +29,7 @@ Diagrams use plain ASCII on purpose: they render the same in every terminal and 
   +------+-------------------+  +-----+-----------------------+  +------+------------------+
   | NAMED AGENTS             |  | RUNNERS                     |  | WATCHERS                |
   | (Claude Code, Codex, ..) |  | agent-works-runner@<i>-<r>  |  | agent-works-watch@<i>   |
-  |  em, om, custom ...      |<-+ one per named agent         |  | polls gh, CI, Jira ...  |
+  |  @em, @om, custom ...    |<-+ one per named agent         |  | polls gh, CI, Jira ...  |
   |   |                      |  | starts / resumes / wakes    |  | -> events for agents    |
   |   +-> sub-agents         |  | harness adapter per tool    |  +-----------+-------------+
   +------+-------------------+  +-----------------------------+              |
@@ -57,7 +57,8 @@ Three places, kept apart on purpose:
   +-- .agent-works/                       PROCESS REPO  (separate git repo, own remote)
       |-- instance.toml                   instance name, mode, port, harness defaults
       |-- team.toml                       named agents: handle, title, role file, harness, model,
-      |                                   schedule, budget (optional), enabled
+      |                                   schedule, budget (optional), enabled, and the grants
+      |                                   of each kind of sub-agent (D81)
       |-- team.md                         team prompt: rules for every named agent
       |-- roles/
       |   |-- em.md                       role prompts, one per named agent
@@ -119,8 +120,10 @@ No tokens are carried in an agent's context. Identity comes from where `aw` runs
      |
      v
   WHICH AGENT?
-     AW_AGENT set (by the runner)        -> acting as that named agent
-     not set                             -> acting as the owner
+     AW_AGENT set (by the runner)        -> acting as that named agent, @<handle>
+       and AW_SUBAGENT set (by the hook) -> acting as its sub-agent @<handle>/<label>, with the
+                                            grants of AW_SUBAGENT_TYPE from team.toml (D81)
+     not set                             -> acting as the owner, @owner
      |
      v
   connect to $XDG_RUNTIME_DIR/agent-works/<instance>/aw.sock
@@ -128,8 +131,13 @@ No tokens are carried in an agent's context. Identity comes from where `aw` runs
 
 - The runner starts the harness with `AW_INSTANCE` and `AW_AGENT` in its environment. They survive compaction
   because they are not in the context.
-- Sub-agents inherit the environment, so `aw` sees them as their parent. Principle 5 is enforced by the team prompt
-  in v1; a harness adapter may later block owner-facing commands for sub-agents.
+- Sub-agents inherit the environment, so on their own `aw` sees them as their parent. In Claude Code the runner's
+  `PreToolUse` hook marks every command a sub-agent runs with `AW_SUBAGENT=<agent_id>` and
+  `AW_SUBAGENT_TYPE=<type>` (D80, section 6); `aw` passes both to the service as headers, and the service applies
+  that type's grants. The marks are set per tool call by the harness side and never appear in the model's context.
+  Harnesses without such a hook stay prompt-enforced: there a sub-agent acts as its parent.
+- Handles are written `@em` in output, docs and bodies and accepted bare as input (D82); env vars, header values,
+  `team.toml` keys and file and unit names stay bare (`AW_AGENT=em`).
 - Several instances on one machine never meet: each has its own socket, port, store and units.
 
 ## 4. The `aw` CLI
@@ -140,21 +148,22 @@ discoverability, output modes, every command); the sketch below is the overview 
 ```
   aw inbox     [list] [--all] | read <id> | done <id> | important <id>
   aw thread    show <id> | reply <id> <text>
-  aw send      <agent|owner> <text> [--important]          new thread, kind message
+  aw send      <@agent|@owner> <text> [--important]        new thread, kind message
   aw post      update <text>
-               decision <question> --option <a> --option <b>
-               todo <text>
-  aw decision  list | show <id> | answer <id> [<option>] [--text t] | withdraw <id>   owner answers
+               decision <question> --option <a> --option <b> [--to <@agent>]   default: to @owner
+               todo <text> [--to <@agent>]
+  aw decision  list | show <id> | answer <id> [<option>] [--text t] | withdraw <id>   recipient answers
+  aw todo      list | done <id> | withdraw <id>                                    recipient completes
   aw status    set <active|idle|blocked> [--doing <text>]
-               sub start <label> --role <builder|analyst|...> <what> | sub done <label>
-                                                            parent reports sub-agents
-               show [<agent>]
-  aw event     emit <agent> <type> [--source s] [--data json] | list
-  aw schedule  add <when> <text> [--to <agent>] [--thread <id>] [--link url] [--every <rule>]   default: to self
+               sub start <label> --role <builder|analyst|...> <what> | sub progress <text> | sub done <label>
+                                                            runner and parent report sub-agents
+               show [<@agent>]
+  aw event     emit <@agent> <type> [--source s] [--data json] | list
+  aw schedule  add <when> <text> [--to <@agent>] [--thread <id>] [--link url] [--every <rule>]   default: to self
                list [--all] | cancel <id>
   aw phase     show | set <name> [--note text]
   aw metrics   show | record <name> <value>
-  aw team      list | start <agent> | stop <agent> | restart <agent> | wake <agent>
+  aw team      list | start <@agent> | stop <@agent> | restart <@agent> | wake <@agent>
   aw service   start | stop | restart | status              (usually via systemd)
   aw core      status | sync | checkout [--path d | --worktree-of r] | use [<version>]
   aw init      [--mode] [--team] [--harness] [--core <v>] [--core-checkout | --core-worktree-of r]   (slice 1d)
@@ -163,7 +172,8 @@ discoverability, output modes, every command); the sketch below is the overview 
 ```
 
 cli.md adds a few names: `aw decision`/`aw todo` modules and the `aw reply` alias (D44); a decision always allows
-a free-text answer, so there is no `--free-text` flag (D52).
+a free-text answer, so there is no `--free-text` flag (D52). Decisions and to-dos go to `--to`, default `@owner`,
+and only their recipient answers or completes them (D84).
 
 ## 5. Data model
 
@@ -183,7 +193,9 @@ One SQLite file per instance. Tables and their main columns:
                                                                 state      open|decided|done|
          +-----------------------------------------------+                 handled|withdrawn
          |                                               |      data       json (event payload,
-         v                                               |                 decision answer, ...)
+         v                                               |                 decision answer, via:
+                                                         |                 {label, type} for a
+                                                         |                 sub-agent's write, ...)
   item_recipients                decision_options        |
   -----------------------        -----------------------  \__ one row per (item, recipient), for
   item_id   -> items             item_id  -> items            every kind (D72): an item is in X's
@@ -197,10 +209,10 @@ One SQLite file per instance. Tables and their main columns:
   agent (pk) -> agents           agent    -> agents (parent)    id (pk)
   state  active|idle|blocked|    label                          name       "kickoff", "build", ...
          stopped                 role  builder|analyst|...      started_at
-                                 doing
-  doing  short text              started_at                     note
-  since                          ended_at                       (current = latest row)
-  session_tokens (optional)
+                                 agent_id (harness), type
+  doing  short text              doing    (progress line)       note
+  since                          source   runner | agent        (current = latest row)
+  session_tokens (optional)      started_at, ended_at
 
   metric_values                  scheduled                      retention: consumed items older than
   -----------------------        -----------------------        a configured age are pruned; events
@@ -222,8 +234,8 @@ then moves its `due_at` to the next time):
 ```
   kind               recipients         recipient row closed by           items.state
   message / update   one or more        aw inbox read | done  (read)      open (messages have no end state)
-  decision           the owner          aw decision answer   (decided)    open -> decided
-  todo               the owner          aw todo done         (done)       open -> done
+  decision           one, default owner aw decision answer   (decided)    open -> decided
+  todo               one, default owner aw todo done         (done)       open -> done
   event              the target agent   aw inbox done        (handled)    open -> handled
   decision / todo    (author withdraws) aw ... withdraw      (withdrawn)  open -> withdrawn
 
@@ -232,6 +244,9 @@ then moves its `due_at` to the next time):
 
 Consumption is always per recipient, in `item_recipients` (D72). `items.state` is the item's own lifecycle, which
 the owner's queues and thread views show; changing it and closing the recipient rows happen in one transaction.
+Only the recipient answers a decision or completes a to-do (D84). A sub-agent's granted write (D81) is stored with
+the parent as `author` and `data.via = {label, type}` (the harness agent id when there is no label); a sub-agent
+never consumes. Handles are stored bare, as in `team.toml`; the API and the CLI show them as `@em` (D82).
 
 ## 6. The runner
 
@@ -270,6 +285,7 @@ one at a time per agent: never two resumes of one session at once.
                      +-----------------------------------------+
                      |  4. adapter.run(prompt, session)        |  <- harness-specific
                      |     stream -> status (active, doing),   |
+                     |     sub-agents started and done,        |
                      |     compactions counted, session id     |
                      +--------------------+--------------------+
                                           v
@@ -296,6 +312,36 @@ one at a time per agent: never two resumes of one session at once.
 - **Memory**: through the memory provider (below); the adapter gives it back after compaction (in Claude Code: a
   `SessionStart` hook with matcher `compact`).
 - **Budget**: optional per agent in `team.toml`; off by default.
+
+### Sub-agents
+
+From [research/subagent-identity.md](research/subagent-identity.md) (D80, D81). In Claude Code:
+
+- **L1. Mark.** The runner installs a `PreToolUse` hook, matcher `Bash|Monitor`, through `--settings`. When the
+  hook input has `agent_id` (a sub-agent's call), it rewrites the command with `updatedInput` to
+  `AW_SUBAGENT=<agent_id> AW_SUBAGENT_TYPE=<agent_type> <command>`. Anything the command starts inherits the mark.
+- **L2. Deny early.** In the same hook, a sub-agent's command that plainly calls an `aw` write its type is not
+  granted gets `permissionDecision: "deny"` with the hint "report to your parent; it posts for you", before it
+  runs. L1 catches what the text match misses; `aw` and the service check the grants again.
+- **L3. Status from the stream.** The stream reader maps `system/task_started` (with the Agent `tool_use` input's
+  `subagent_type`) to a sub-agent entry and `system/task_notification` (`completed`, `failed`, `stopped`) to its
+  end, and closes any entry still open at the end of a run. `aw status sub` stays for labels, progress and
+  results, and for harnesses without events.
+- **L4. Close the side channels.** The runner's settings refuse inbound cross-session messages
+  (`crossSessionInbound: "refuse"`) and leave agent teams off.
+
+L1 is fail-open: a call that does not go through the hooked tools runs as the parent. A fail-closed per-call ticket
+is the later step, when a second harness or an MCP server makes that matter. Harnesses without such hooks stay
+prompt-enforced.
+
+The grants per kind of sub-agent are in `team.toml`, set per instance by the owner and tuned by the OM:
+
+```
+  [agents.em.subagents]
+  default = ["read", "progress"]
+  builder = ["read", "progress", "reply"]
+  fork    = ["read", "progress", "reply", "send", "post"]
+```
 
 ### Memory provider
 
@@ -330,8 +376,10 @@ Only steps 4 and parts of 1–2 depend on the harness. Each adapter is a small P
   class HarnessAdapter:
       start(system_prompt_file, prompt, env, cwd)   -> Run
       resume(session_id, prompt, env, cwd)          -> Run
-      Run.events()   -> iterator of: text | tool_use | compacted | usage | done(session_id)
-      install_hooks(agent_dir)                      # e.g. Claude Code SessionStart/PreCompact
+      Run.events()   -> iterator of: text | tool_use | compacted | usage | subagent_started |
+                        subagent_done | done(session_id)
+      install_hooks(agent_dir)                      # e.g. Claude Code SessionStart/PreCompact/PreToolUse
+      capabilities   -> {mark_subagent_calls, subagent_events}   # optional; aw only reads AW_SUBAGENT
 ```
 
 First adapter: Claude Code (`claude -p --output-format stream-json`, `--resume`, `--append-system-prompt-file`).
@@ -351,7 +399,7 @@ Later, when someone needs it: Codex (not on the roadmap).
 
 - A watcher is a Python file with `poll` and `route`, owned by the instance. It uses existing CLIs (`gh`) where it
   can.
-- Events go to one named agent, for example new issues to `bug-triage`, or to `em` while there is no triage role.
+- Events go to one named agent, for example new issues to `@bug-triage`, or to `@em` while there is no triage role.
 - The runner wakes the target. The agent marks the event handled with `aw inbox done`.
 
 ## 8. The UI
@@ -511,6 +559,7 @@ with one route. Only `cli/local/` is hand-written, because those commands work w
     files  = "agent_works.runner.memory.files:FilesMemory"
 
   team.toml:   [agents.em]  harness = "claude"   memory = "files"
+               [agents.em.subagents]  default = ["read", "progress"]   (D81)
 ```
 
 **Not in v1: instance commands** (D78). The layout would let an instance register its own module, with commands,

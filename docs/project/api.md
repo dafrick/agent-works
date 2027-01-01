@@ -66,8 +66,10 @@ Out of scope:
 - Every top-level JSON response object MUST carry `"schema": "aw.<path>/<major>"`, the same id as the CLI command it
   backs (`aw.inbox.list/1`).
 - Times are ISO 8601 with offset (`2027-01-01T09:00:00+01:00`). Ages are never in JSON; clients derive them.
-- Ids are strings with their prefix: `t42`, `i108`, `s7`; handles as is (`em`, `owner`, `watcher:github`). Path and
-  body parameters also accept a bare number where the kind is fixed and `thread:42` (D45). A wrong prefix is
+- Ids are strings with their prefix: `t42`, `i108`, `s7`. Handles are written `@em`, `@owner`, and `@em/b1` for a
+  sub-agent, in every response (D82); path, query and body parameters also accept the bare form (`em`). Sources
+  such as `watcher:github` are not handles and stay as they are. The `AW-Agent` header value is bare (3.1). Path
+  and body parameters also accept a bare number where the kind is fixed and `thread:42` (D45). A wrong prefix is
   `wrong_kind`. Where a thread is expected, an item id means its thread.
 - **GET MUST NOT change state.** This is why reading an item so that it is consumed is `POST` (section 4.3).
 - Query booleans are `1` or `0`; lists in a query are comma-separated (`kind=message,event`).
@@ -202,7 +204,8 @@ Two listeners, two rules. Identity decides permissions (section 3.3); nothing el
   peer uid == service uid (SO_PEERCRED)           Host and Origin checks
   AW-Watcher: <name>  -> watcher:<name>           valid aw_session cookie  -> owner
   AW-Agent: <handle>  -> named agent              no cookie                -> 401 unauthenticated
-  neither             -> owner                    AW-Agent / AW-Watcher    -> 403 forbidden
+    + AW-Subagent     -> its sub-agent (grants)   any identity header      -> 403 forbidden
+  neither             -> owner
 ```
 
 ### 3.1 Unix socket: the CLI, runners, watchers
@@ -213,17 +216,22 @@ Two listeners, two rules. Identity decides permissions (section 3.3); nothing el
 - The service trusts the acting identity the client sends. The CLI derives it from its environment (cli.md 4.2)
   and sends:
   - `AW-Watcher: <name>` when `AW_WATCHER` is set (acts as `watcher:<name>`);
-  - `AW-Agent: <handle>` when `AW_AGENT` is set; an unknown handle is `unknown_agent`;
-  - neither for the owner. Both at once is `bad_value`.
+  - `AW-Agent: <handle>` when `AW_AGENT` is set, the bare handle (`AW-Agent: em`, D82); an unknown handle is
+    `unknown_agent`;
+  - `AW-Subagent: <agent_id>` and `AW-Subagent-Type: <type>`, with `AW-Agent`, when `AW_SUBAGENT` and
+    `AW_SUBAGENT_TYPE` are set; in Claude Code the runner's `PreToolUse` hook puts those on every command a
+    sub-agent runs (D80). The service then acts as the sub-agent: it allows only what the grants of that type in
+    `team.toml` allow (`[agents.em.subagents]`, D81; an unlisted type gets `default`), and records a write as the
+    parent's, with `data.via: {label, type}` (the agent id when there is no label). `AW-Subagent` without
+    `AW-Agent` is `bad_value`;
+  - neither for the owner. `AW-Watcher` and `AW-Agent` at once is `bad_value`.
   - `AW-Found-By: <text>` (**new**, informational): how the CLI resolved the identity (`AW_AGENT`, `AW_INSTANCE`,
     `cwd`). The service echoes it in `you.found_by`, so `aw whoami --json` equals the API response.
 - The instance is not a header: each socket belongs to one instance.
 - This is not security: any process of the same user can set any header (D21, cli.md section 5). It keeps honest
   clients from acting under the wrong identity by mistake.
-- D56's harness guard (owner-only commands refused in a harness without `AW_AGENT`) is CLI-side. The service does
-  not see the harness and does not re-check it.
-- Reserved for later: `AW-Subagent: <label>` (cli.md section 5), which will make owner-facing and messaging routes
-  fail with `forbidden`.
+- D56's harness guard (answering and completing items addressed to `@owner` refused in a harness without
+  `AW_AGENT`, amended by D84) is CLI-side. The service does not see the harness and does not re-check it.
 
 ### 3.2 TCP: the owner's browser (proposed, decided in 1a)
 
@@ -265,8 +273,8 @@ Proposed design:
 - **Response headers** on TCP: `Content-Security-Policy: default-src 'self'; frame-ancestors 'none';
   object-src 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Cache-Control:
   no-store` on `/api/`.
-- **Identity headers rejected.** A TCP request carrying `AW-Agent`, `AW-Watcher` or `AW-Subagent` MUST fail with
-  403 `forbidden`, with or without a cookie. Agents belong on the socket.
+- **Identity headers rejected.** A TCP request carrying `AW-Agent`, `AW-Watcher`, `AW-Subagent` or
+  `AW-Subagent-Type` MUST fail with 403 `forbidden`, with or without a cookie. Agents belong on the socket.
 
 What this is and is not:
 
@@ -282,51 +290,56 @@ What this is and is not:
 
 ### 3.3 Permissions
 
-The matrix is cli.md section 5, applied by route. Core checks only the identity kind (CLI-20); the TCP listener
-only ever has the owner. "own" means the caller's own inbox, status or authored objects. Reads of lists and shows
-are open to every identity unless the table in 4.1 says otherwise. `forbidden` errors name who may do it and what
-to do instead.
+The matrix is cli.md section 5, applied by route. Permissions on items go by relationship (D84, CLI-20): the
+recipient answers a decision or completes a to-do, the author withdraws it while open, a recipient consumes its own
+row, participants reply. Rules by identity kind stay only where they are about the kind (the owner posts no
+updates, watchers only emit events and record metrics, `reason` for agents' operations, sub-agents by grant). The
+TCP listener only ever has the owner. "own" means the caller's own inbox, status or authored objects. Reads of
+lists and shows are open to every identity unless the table in 4.1 says otherwise. `forbidden` errors name who may
+do it and what to do instead.
 
 ## 4. Resources and endpoints
 
 ### 4.1 All endpoints
 
-Who: O owner, A named agent, W watcher. "socket" means the route exists on the unix socket only.
+Who: O owner, A named agent, S sub-agent with the grant named (D81), W watcher; "recipient" and "author" are the
+item's (D84). "socket" means the route exists on the unix socket only.
 
 | Method and path | CLI command | Who | Schema |
 |---|---|---|---|
-| `GET /api/v1/home` | `aw`, `aw home` | O A W | `aw.home/1` |
-| `GET /api/v1/whoami` | `aw whoami` | O A W | `aw.home/1` (only `you`) |
-| `GET /api/v1/meta` | (none) | O A W | `aw.meta/1` (new) |
-| `GET /api/v1/inbox` | `aw inbox list` | O A; `of=` O only | `aw.inbox.list/1` |
-| `GET /api/v1/inbox/{id}` | `aw inbox read --keep` | O A (own) | `aw.inbox.read/1` |
-| `POST /api/v1/inbox/{id}/read` | `aw inbox read` | O A (own) | `aw.inbox.read/1` |
+| `GET /api/v1/home` | `aw`, `aw home` | O A S W | `aw.home/1` |
+| `GET /api/v1/whoami` | `aw whoami` | O A S W | `aw.home/1` (only `you`) |
+| `GET /api/v1/meta` | (none) | O A S W | `aw.meta/1` (new) |
+| `GET /api/v1/inbox` | `aw inbox list` | O A, S (`read`, the parent's); `of=` O only | `aw.inbox.list/1` |
+| `GET /api/v1/inbox/{id}` | `aw inbox read --keep` | O A (own), S (`read`) | `aw.inbox.read/1` |
+| `POST /api/v1/inbox/{id}/read` | `aw inbox read` | O A (own); S (`read`) gets it unconsumed | `aw.inbox.read/1` |
 | `POST /api/v1/inbox/done` | `aw inbox done` | O A (own) | `aw.inbox.done/1` |
 | `PUT /api/v1/inbox/{id}/important` | `aw inbox important` | O A (own) | `aw.inbox.important/1` |
-| `GET /api/v1/threads` | `aw thread list` | O A W | `aw.thread.list/1` |
-| `GET /api/v1/threads/{id}` | `aw thread show` | O A W | `aw.thread.show/1` |
-| `POST /api/v1/threads` | `aw thread new`, `aw send` | O (to agents), A | `aw.thread.new/1` |
-| `POST /api/v1/threads/{id}/items` | `aw thread reply`, `aw reply` | O (to agents), A | `aw.thread.reply/1` |
-| `POST /api/v1/posts/update` | `aw post update` | A | `aw.post.update/1` |
-| `POST /api/v1/posts/decision` | `aw post decision` | A | `aw.post.decision/1` |
-| `POST /api/v1/posts/todo` | `aw post todo` | A | `aw.post.todo/1` |
-| `GET /api/v1/decisions` | `aw decision list` | O A W | `aw.decision.list/1` |
-| `GET /api/v1/decisions/{id}` | `aw decision show` | O A W | `aw.decision.show/1` |
-| `POST /api/v1/decisions/{id}/answer` | `aw decision answer` | O | `aw.decision.answer/1` |
-| `POST /api/v1/decisions/{id}/withdraw` | `aw decision withdraw` | A (own, open) | `aw.decision.withdraw/1` |
-| `GET /api/v1/todos` | `aw todo list` | O A W | `aw.todo.list/1` |
-| `POST /api/v1/todos/done` | `aw todo done` | O | `aw.todo.done/1` |
-| `POST /api/v1/todos/{id}/withdraw` | `aw todo withdraw` | A (own, open) | `aw.todo.withdraw/1` |
-| `GET /api/v1/status` | `aw status show` | O A W | `aw.status.show/1` |
-| `GET /api/v1/status/{agent}` | `aw status show <agent>` | O A W | `aw.status.show/1` |
+| `GET /api/v1/threads` | `aw thread list` | O A S W | `aw.thread.list/1` |
+| `GET /api/v1/threads/{id}` | `aw thread show` | O A S W | `aw.thread.show/1` |
+| `POST /api/v1/threads` | `aw thread new`, `aw send` | O (to agents), A, S (`send`) | `aw.thread.new/1` |
+| `POST /api/v1/threads/{id}/items` | `aw thread reply`, `aw reply` | O A (participants), S (`reply`) | `aw.thread.reply/1` |
+| `POST /api/v1/posts/update` | `aw post update` | A, S (`post`) | `aw.post.update/1` |
+| `POST /api/v1/posts/decision` | `aw post decision` | O (`to` required), A, S (`post`) | `aw.post.decision/1` |
+| `POST /api/v1/posts/todo` | `aw post todo` | O (`to` required), A, S (`post`) | `aw.post.todo/1` |
+| `GET /api/v1/decisions` | `aw decision list` | O A S W | `aw.decision.list/1` |
+| `GET /api/v1/decisions/{id}` | `aw decision show` | O A S W | `aw.decision.show/1` |
+| `POST /api/v1/decisions/{id}/answer` | `aw decision answer` | recipient (O or A) | `aw.decision.answer/1` |
+| `POST /api/v1/decisions/{id}/withdraw` | `aw decision withdraw` | author (O or A), open | `aw.decision.withdraw/1` |
+| `GET /api/v1/todos` | `aw todo list` | O A S W | `aw.todo.list/1` |
+| `POST /api/v1/todos/done` | `aw todo done` | recipient (O or A) | `aw.todo.done/1` |
+| `POST /api/v1/todos/{id}/withdraw` | `aw todo withdraw` | author (O or A), open | `aw.todo.withdraw/1` |
+| `GET /api/v1/status` | `aw status show` | O A S W | `aw.status.show/1` |
+| `GET /api/v1/status/{agent}` | `aw status show <@agent>` | O A S W | `aw.status.show/1` |
 | `PUT /api/v1/status` | `aw status set` | A (own) | `aw.status.set/1` |
-| `GET /api/v1/status/subs` | `aw status sub list` | O A W | `aw.status.sub.list/1` |
+| `GET /api/v1/status/subs` | `aw status sub list` | O A S W | `aw.status.sub.list/1` |
 | `POST /api/v1/status/subs` | `aw status sub start` | A (own) | `aw.status.sub.start/1` |
+| `PUT /api/v1/status/subs/progress` | `aw status sub progress` | A (own subs, `label`), S (`progress`, own line) | `aw.status.sub.progress/1` |
 | `POST /api/v1/status/subs/{label}/done` | `aw status sub done` | A (own) | `aw.status.sub.done/1` |
-| `GET /api/v1/events` | `aw event list` | O A W | `aw.event.list/1` |
+| `GET /api/v1/events` | `aw event list` | O A S W | `aw.event.list/1` |
 | `POST /api/v1/events` | `aw event emit` | O A W | `aw.event.emit/1` |
-| `GET /api/v1/schedules` | `aw schedule list` | O A W | `aw.schedule.list/1` |
-| `GET /api/v1/schedules/{id}` | `aw schedule show` | O A W | `aw.schedule.show/1` |
+| `GET /api/v1/schedules` | `aw schedule list` | O A S W | `aw.schedule.list/1` |
+| `GET /api/v1/schedules/{id}` | `aw schedule show` | O A S W | `aw.schedule.show/1` |
 | `POST /api/v1/schedules` | `aw schedule add` | O (`to` required), A | `aw.schedule.add/1` |
 | `POST /api/v1/schedules/{id}/cancel` | `aw schedule cancel` | O (any), A (authored or targeting it) | `aw.schedule.cancel/1` |
 | `GET /api/v1/phase` | `aw phase show` | O A W | `aw.phase.show/1` |
@@ -350,6 +363,8 @@ Who: O owner, A named agent, W watcher. "socket" means the route exists on the u
 
 CLI-only, no route: `aw help`, `aw commands`, `aw --version` (from the command tree), `aw service start|stop|restart`,
 `aw core sync|checkout|use` and `aw init` (section 4.12). Watchers have no inbox and get `forbidden` on inbox routes.
+A sub-agent (S) gets `forbidden` on every route its grants do not name, with the hint "report to your parent; it
+posts for you"; answering, completing, consuming, team routes and `ui/*` are never granted (D81).
 
 Shape sketches below omit `schema`, as cli.md does. Common errors (`forbidden`, `unknown_flag`, `unauthenticated`,
 `bad_origin`, `core_mismatch`, `internal`) apply everywhere and are not repeated.
@@ -372,14 +387,14 @@ waiting_on_owner: {decisions, todos, oldest}, schedules_due: [], subagents: [], 
 
 - `GET /inbox` with `kind`, `from`, `important`, `all`, `of`, plus list parameters. Returns `{of, total, shown,
   next_cursor, by_kind: {}, items: [{id, kind, from, subject, created_at, thread, important}]}`. Order: important
-  first, then oldest. `of=<agent>` (owner only) reads another inbox and never consumes. Errors: `forbidden`
+  first, then oldest. `of=<@agent>` (owner only) reads another inbox and never consumes. Errors: `forbidden`
   (`of` as an agent), `unknown_agent`.
 - `POST /inbox/{id}/read`: returns the item in full detail (body cut at 1500 unless `full=1`) with its thread id
   and the last two items before it: `{item: {...}, thread, context: [...], consumed}`. It consumes a `message` or
   `update` for the caller; a decision or to-do is shown, not consumed. `GET /inbox/{id}` returns the same object and
   never consumes (the CLI's `--keep`; the UI's item preview).
-- `POST /inbox/done` body `{ids: ["i219", "i221"]}`: consumes each (message/update read, event handled, for the
-  owner a to-do done). Returns `{results: [{id, state, noop}]}`. One bad id fails the whole call before anything
+- `POST /inbox/done` body `{ids: ["i219", "i221"]}`: consumes each (message/update read, event handled, for its
+  recipient a to-do done). Returns `{results: [{id, state, noop}]}`. One bad id fails the whole call before anything
   changes (`not_found`, `wrong_kind` for a decision, with hint `aw decision answer`).
 - `PUT /inbox/{id}/important` body `{important: true|false}` (`--off` sends `false`). Returns `{id, important,
   noop}`.
@@ -396,61 +411,75 @@ Only these two routes, `read` and `done`, consume items (D55). Nothing else does
   oldest first. An item id in the path shows its thread with `focus` set to that item (**new** field, renders the
   CLI's marked item). `new` (**new** field, renders `[new]`) is true for items unread by the caller. Never
   consumes (D55).
-- `POST /threads` body `{to: ["em", "om"], body, subject?, important?}`: a new thread with one `message`. The
-  subject defaults to the body's first line, cut to 72 characters. Returns 201 `{thread, item, recipients, noop}`.
+- `POST /threads` body `{to: ["@em", "@om"], body, subject?, important?}`: a new thread with one `message`. The
+  subject defaults to the body's first line, cut to 72 characters. Returns 201 `{thread, item, recipients, noop}`,
+  with `recipients: [{handle: "@om", title: "Operations Manager"}]` (D76).
 - `POST /threads/{id}/items` body `{body, to?, important?}`: a `message` to every other participant unless `to`.
   Returns 201 `{thread, item, recipients, noop}`. The owner replying in a decision thread sends a message, not an
   answer.
 - `body` is the text itself; reading stdin or `--body-file` is the CLI's job. Errors: `unknown_agent`,
-  `not_found`, `body_too_large`, `bad_value` (newline in subject), `forbidden` (owner sending to `owner`, watcher
-  sending).
+  `not_found`, `body_too_large`, `bad_value` (newline in subject), `forbidden` (owner sending to `@owner`, watcher
+  sending, a sub-agent without `send` or `reply`).
+- A sub-agent's message (S) has `author: "@em"` and `data.via: {label, type}`; the CLI renders it as
+  `@em (via b1, builder)` (D81).
 
 ### 4.5 Posts
 
-All go from a named agent to the owner; the owner gets `forbidden` with the hint to use `aw send`.
+An update goes from a named agent to `@owner`; the owner gets `forbidden` with the hint to use `aw send`. A
+decision or a to-do goes to `to`, default `"@owner"` (D84): agents may ask each other, and the owner may post one to
+a named agent (`to` required, else `missing_arg`). A sub-agent with the `post` grant posts as its parent (D81).
 
 - `POST /posts/update` body `{body, thread?, subject?, important?}`.
-- `POST /posts/decision` body `{question, options: ["TOON", "JSON"], body?, thread?, important?}`. 0 to 6 options,
-  one line, at most 80 characters each. A free-text answer is always possible (D20), so there is no flag for it.
-- `POST /posts/todo` body `{text, body?, thread?, important?}`.
+- `POST /posts/decision` body `{question, options: ["TOON", "JSON"], to?: "@om", body?, thread?, important?}`. 0 to
+  6 options, one line, at most 80 characters each. A free-text answer is always possible (D20), so there is no
+  flag for it.
+- `POST /posts/todo` body `{text, to?, body?, thread?, important?}`.
 
-Each returns 201 `{item, thread, kind, options?: [{key: "a", label}], noop}`; without `thread`, a new thread.
-Errors: `bad_value` (more than 6 options, newline in a label or question), `body_too_large`, `not_found` (thread).
+Each returns 201 `{item, thread, kind, recipients, options?: [{key: "a", label}], noop}`; without `thread`, a new
+thread. Errors: `bad_value` (more than 6 options, newline in a label or question), `unknown_agent` (`to`),
+`body_too_large`, `not_found` (thread).
 
 ### 4.6 Decisions
 
-- `GET /decisions` with `all`, `by`: for the owner, open decisions waiting on the owner, oldest first; for an agent,
-  the open ones it posted. `{waiting_on, total, shown, next_cursor, oldest, items: [{id, question, by, created_at,
-  options}]}` (`options` is the count in lists).
-- `GET /decisions/{id}`: `{item: {id, question, by, created_at, body, body_format, state, options: [{key, label}],
+- `GET /decisions` with `all`, `by`: the open decisions addressed to the caller, oldest first (for the owner, the
+  owner's queue); with `by=<@agent>`, the open ones that agent posted. `{waiting_on, total, shown, next_cursor,
+  oldest, items: [{id, question, by, to, created_at, options}]}` (`options` is the count in lists).
+- `GET /decisions/{id}`: `{item: {id, question, by, to, created_at, body, body_format, state, options: [{key, label}],
   answer: {option: {key, label} | null, text, answered_at} | null, reason?}, thread}` (**new** sketch; cli.md names
   the command without a shape).
-- `POST /decisions/{id}/answer` body `{option?, text?}`: `option` is a key (`"a"`), a number (`"1"`) or the exact
-  label; `text` a free-text answer, alone or with an option. At least one is required (`missing_arg`). Returns
-  `{item, state: "decided", option: {key, label} | null, text, noop}`. The answer reaches the author as a message
-  in the thread, which wakes it. Same answer again: no-op; a different one: 409 `already_decided`.
+- `POST /decisions/{id}/answer` body `{option?, text?}`, by the decision's recipient only: `option` is a key
+  (`"a"`), a number (`"1"`) or the exact label; `text` a free-text answer, alone or with an option. At least one is
+  required (`missing_arg`). Returns `{item, state: "decided", option: {key, label} | null, text, noop}`. The answer
+  reaches the author as a message in the thread, which wakes it. Same answer again: no-op; a different one: 409
+  `already_decided`.
 - `POST /decisions/{id}/withdraw` body `{reason}`: the author closes its open decision as `withdrawn`. Returns
   `{item, state: "withdrawn", reason, noop}`.
 
-Errors: `wrong_kind` (not a decision), `bad_value` (no such option; `valid` lists them), `forbidden` (an agent
-answering, another agent withdrawing).
+Errors: `wrong_kind` (not a decision), `bad_value` (no such option; `valid` lists them), `forbidden` (answering a
+decision addressed to someone else, withdrawing another's, a sub-agent).
 
 ### 4.7 To-dos
 
-- `GET /todos` with `all`, `by`: the owner's open to-dos, or an agent's own. Items `{id, text, by, created_at}`.
-- `POST /todos/done` body `{ids: [...], note?}`: returns `{results: [{id, state: "done", noop}]}`; the author gets
-  a message in the thread, with the note.
-- `POST /todos/{id}/withdraw` body `{reason}`: as for decisions.
+- `GET /todos` with `all`, `by`: the open to-dos addressed to the caller, or with `by=<@agent>` the ones that agent
+  posted. Items `{id, text, by, to, created_at}`.
+- `POST /todos/done` body `{ids: [...], note?}`, by each to-do's recipient only: returns `{results: [{id, state:
+  "done", noop}]}`; the author gets a message in the thread, with the note.
+- `POST /todos/{id}/withdraw` body `{reason}`: as for decisions. Errors as for decisions.
 
 ### 4.8 Status and sub-agents
 
-- `GET /status` and `GET /status/{agent}`: `{team: [{handle, title, state, doing, since, subs: [{label, role,
-  doing, started_at}]}]}`; one agent adds `next_wake` (the next schedule targeting it).
+- `GET /status` and `GET /status/{agent}`: `{team: [{handle, title, state, doing, since, subs: [{handle, label,
+  role, doing, started_at, source}]}]}`; one agent adds `next_wake` (the next schedule targeting it). A sub's
+  `handle` is `@em/b1`, `doing` its progress line, `source` `runner` or `agent`.
 - `PUT /status` body `{state: "active"|"idle"|"blocked", doing?}`: the caller's own status; `doing` at most 120
   characters. The runner uses the same route as its agent around turns. Returns `{handle, state, doing, since,
   noop}`. The owner gets `forbidden`.
-- `POST /status/subs` body `{label, role, doing}`: report a started sub-agent (D42). Same label running with the
-  same role: no-op. Returns `{agent, label, role, doing, started_at, noop}`.
+- `POST /status/subs` body `{label, role, doing}`: report a started sub-agent (D42), or label one the runner
+  reported. Same label running with the same role: no-op. Returns `{agent, label, role, doing, started_at, noop}`.
+  The runner uses the same routes as its agent for the sub-agents it sees in the harness stream (`task_started`,
+  `task_notification`, D80), with `source: "runner"` and the harness agent id.
+- `PUT /status/subs/progress` body `{label?, doing}`: a progress line, at most 120 characters. A sub-agent with the
+  `progress` grant sets its own and sends no `label`; a named agent gives the label of one of its subs.
 - `POST /status/subs/{label}/done` body `{result?}`: returns `{agent, label, ended_at, result, noop}`.
 - `GET /status/subs?agent=<h>&all=1`: running (or all) sub-agents.
 
@@ -495,8 +524,8 @@ Errors: `bad_time` (with both readings for a DST gap), `missing_arg` (owner with
 - `GET /team`: `{items: [{handle, title, runner, harness, enabled}]}` from team.toml plus runner state.
 - `POST /team/{agent}/start|stop|restart|wake` body `{reason?, fresh?}` (`fresh` on restart only). The service
   runs `systemctl --user` on the runner unit (start, stop, restart) or signals the runner through the stream
-  (wake). `reason` is required for agents (`missing_arg`); the service then posts an `update` to the owner ("om
-  restarted em: role prompt changed"). Returns `{agent, runner, action, noop, update?}`. Starting a running runner
+  (wake). `reason` is required for agents (`missing_arg`); the service then posts an `update` to the owner ("@om
+  restarted @em: role prompt changed"). Returns `{agent, runner, action, noop, update?}`. Starting a running runner
   is a no-op. These need the service up, which is fine: runners need it too.
 - `GET /service`: `{state: "up", since, socket, port, store, core}` as the running service knows it.
 - `GET /core`: `{source, owned_by, version, branch, ahead_of_upstream, venv}` (D37, D71; cli.md 6.13), computed
@@ -526,7 +555,7 @@ data: {"schema": "aw.stream/1", "api_version": "1.0.0", "core_version": "0.1.0",
 
 id: 8813
 event: item.created
-data: {"type": "item.created", "id": "i231", "kind": "decision", "thread": "t42", "author": "om", "to": ["owner"]}
+data: {"type": "item.created", "id": "i231", "kind": "decision", "thread": "t42", "author": "@om", "to": ["@owner"]}
 
 : hb
 ```
@@ -543,7 +572,7 @@ data: {"type": "item.created", "id": "i231", "kind": "decision", "thread": "t42"
 | `item.updated` | `id, fields` | important toggled |
 | `decision.answered` | `id, thread, option` | a decision was answered (also sends `item.consumed`) |
 | `status.changed` | `agent, state` | `PUT /status`, runner turns |
-| `subagent.changed` | `agent, label, state` | sub-agent started or done |
+| `subagent.changed` | `agent, label, state` | sub-agent started, progress line changed, or done |
 | `schedule.changed` | `id, change` | added, cancelled, delivered, moved to next due |
 | `phase.changed` | `name` | phase set |
 | `team.changed` | `agent, runner` | runner started, stopped, restarted |
@@ -652,10 +681,13 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
 
 ### 8.3 Permission matrix
 
-- Every route times every identity (owner, named agent, watcher) on the socket, and the owner session on TCP:
-  expected status from the table in 4.1, generated from the route table's `who`. Own versus other's objects
-  (withdraw, cancel, status) are covered.
-- `of=` as an agent, the owner posting, an agent answering, a watcher reading an inbox: `forbidden`.
+- Every route times every identity (owner, named agent, sub-agent per grant, watcher) on the socket, and the owner
+  session on TCP: expected status from the table in 4.1, generated from the route table's `who`. Relationships are
+  covered: recipient versus others (answer, done), author versus others (withdraw, cancel), own versus other's
+  status.
+- `of=` as an agent, the owner posting an update, answering a decision addressed to someone else (the owner one
+  addressed to `@om`, too), a watcher reading an inbox, a sub-agent without the grant: `forbidden`.
+- A sub-agent's granted write is stored with the parent as author and `data.via` set.
 
 ### 8.4 Stream
 
@@ -663,13 +695,14 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
   for the others.
 - `Last-Event-ID` within the backlog replays exactly the missed events; an old or foreign id gets `reset`.
 - Heartbeats arrive; a restart closes the stream and the client resumes with `reset`.
-- Runner wake: an item for em wakes em's runner and not om's; a runner that was disconnected reconciles on
+- Runner wake: an item for `@em` wakes its runner and not `@om`'s; a runner that was disconnected reconciles on
   connect and wakes for the item it missed.
 
 ### 8.5 Security
 
 - TCP without a cookie: 401 on every `/api/` route; static files served.
-- TCP with `AW-Agent` or `AW-Watcher` headers: 403, with and without a valid cookie.
+- TCP with `AW-Agent`, `AW-Watcher`, `AW-Subagent` or `AW-Subagent-Type` headers: 403, with and without a valid
+  cookie.
 - Wrong `Host` (`evil.example:8411`, a rebinding name): 403 `bad_origin`. Cross-origin `Origin` on POST and on the
   stream: 403. A form POST (`text/plain`, `application/x-www-form-urlencoded`): 415.
 - No `Access-Control-Allow-*` header on any response; CSP and `nosniff` present.
@@ -688,8 +721,8 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
 - **UI port** (open.md): fixed in `instance.toml` or picked and registered. The Host and Origin checks need it at
   start either way. → 1a/1c design.
 - **Owner browser authentication**: section 3.2 is proposed. To settle in 1a: session lifetime (30 days
-  proposed), whether `aw open` should be guarded more than D56 does, and whether to record `via: "ui"` or
-  `via: "cli"` on what the owner does, so the owner can tell their own actions from an agent acting as owner.
+  proposed), whether `aw open` should be guarded more than D56 does, and whether to record the channel on what the owner does
+  (`data.channel`: `ui` or `cli`), so the owner can tell their own actions from an agent acting as owner.
 - **`from` versus `author`**: cli.md uses `from` in `inbox list` and `author` in `thread show` for the same thing.
   Pick one before the schemas freeze at `/1`. → 1a spec.
 - **`key_conflict`** (2.3) changes the CLI's behaviour for a reused `--key`; cli.md 4.10 should say so when 1a

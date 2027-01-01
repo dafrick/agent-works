@@ -13,27 +13,33 @@ The vocabulary of agent-works. [architecture.md](architecture.md) says how each 
             +--------------------+--------------------+
             v                    v                    v
      +-------------+      +-------------+      +-------------+
-     |  EM (named) |<---->|  OM (named) |<---->| ...(named)  |   named agents talk to the
+     | @em (named) |<---->| @om (named) |<---->| ...(named)  |   named agents talk to the
      +------+------+      +------+------+      +------+------+   owner and to each other
             |                    |                    |
        starts and           starts and           starts and
        manages              manages              manages
             v                    v                    v
      builder, analyst,     analyst, builder     tester, builder ...
-     reviewer (sub)        (sub)                (sub)           sub-agents: anonymous,
-                                                                no messages, no decisions
+     reviewer (sub)        (sub)                (sub)           sub-agents: no inbox; rights
+                                                                per type, writes only as
+                                                                their parent
 ```
 
 - **Owner**: the human who runs the team. Uses only the web page (and, if they like, `aw`).
-- **Named agent**: a long-lived agent with a role, a **handle** and a **title** (D42): `em` and "Engineering
-  Manager", `om` and "Operations Manager", or any custom pair. The handle is its id in `aw` and in mentions (`@em`);
-  the title is what the UI shows. It has an inbox, a status, a session, and a runner that wakes it. The owner can message it; it can message the owner
-  and other named agents, post updates, decisions and to-dos.
-- **Sub-agent**: a short-lived worker a named agent starts for one task. It has a **role** (builder, analyst,
-  reviewer, tester, researcher, or any other; the list is a suggestion) and a label. Prefer the harness's built-in
-  sub-agents. A sub-agent has no inbox, can't be messaged, and doesn't post to the owner or
-  to other named agents; its work reaches the owner only through its parent. Its parent reports its status.
-  In v1 this is enforced by the prompt; enforcement per harness may come later.
+- **Named agent**: a long-lived agent with a role, a **handle** and a **title** (D42): `@em` and "Engineering
+  Manager", `@om` and "Operations Manager", or any custom pair. The handle is its id in `aw` and in mentions, written
+  `@em` (D82; `aw` also accepts `em`); the owner is `@owner`. The title is what the UI shows, next to the handle. It
+  has an inbox, a status, a session, and a runner that wakes it. The owner can message it; it can message the owner
+  and other named agents, post updates to the owner, and address decisions and to-dos to the owner or to any other
+  named agent (D84).
+- **Sub-agent**: a short-lived worker a named agent starts for one task. It has a **role** or type (builder,
+  analyst, reviewer, tester, researcher, or any other; the list is a suggestion) and a label, unique within its
+  parent: `@em/b1`. Prefer the harness's built-in sub-agents. A sub-agent has no inbox and can't be messaged; its
+  work reaches others through its parent. What it may do comes from its type, set per instance in `team.toml`
+  (D81): by default it reads and reports its own progress; a type may be granted replying, sending or posting, and
+  then writes on its parent's behalf, always shown as "@em (via b1, builder)". It never answers decisions,
+  completes to-dos or consumes its parent's inbox. Its status comes from the harness where it reports sub-agents,
+  otherwise from its parent. Claude Code enforces this through a hook (D80); other harnesses through the prompt.
 - **Team**: the set of named agents of one instance. The smallest team is EM + OM; both are mandatory.
 
 ## Roles and prompts
@@ -53,14 +59,16 @@ item in the same thread.
 |---|---|---|---|---|
 | `message` | yes | owner or named agent -> named agent or owner | read, per recipient | |
 | `update` | yes | named agent -> owner (FYI) | read | |
-| `decision` | yes | named agent -> owner | decided | options to choose from, plus a free-text answer |
-| `todo` | yes | named agent -> owner | done | |
+| `decision` | yes | named agent -> owner or named agent | decided, by its recipient | options to choose from, plus a free-text answer |
+| `todo` | yes | named agent -> owner or named agent | done, by its recipient | |
 | `event` | no | watcher (or `aw event emit`) -> named agent | handled by its target | source, type, payload |
 
 - **Consumed** items leave the inbox and the owner's queues. They are kept, and pruned later by a retention policy.
 - The **inbox** of an agent (or the owner) is everything addressed to it and not yet consumed by it.
 - Consumption is tracked **per recipient** for every kind (D72). A message to two agents stays in the inbox of the
-  one that has not read it yet; a decision has one recipient, the owner, and answering it consumes it.
+  one that has not read it yet; a decision has one recipient, usually the owner, and only that recipient's answer
+  consumes it. `@em` may ask `@om` which metric gates releases; that decision is in `@om`'s inbox and in the
+  thread, not in the owner's queue.
 - Items can be marked **important**.
 
 ### Message format

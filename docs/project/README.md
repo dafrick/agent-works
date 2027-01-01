@@ -18,6 +18,7 @@ the work.
 6. [decisions.md](decisions.md): what was decided while exploring, and why.
 7. [open.md](open.md): questions still open, and where each gets answered.
 8. [cli.md](cli.md): the `aw` CLI: design rules, discoverability, every command, how it is checked.
+9. [api.md](api.md): the service's HTTP API that `aw` and the UI share: transports, identity, endpoints, stream.
 
 [principles.md](../../principles.md) sits above all of these: when a document here disagrees with a principle,
 the principle wins until someone changes it on purpose.

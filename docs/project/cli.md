@@ -19,7 +19,8 @@ Audience, in order:
 1. **Named agents** (Claude Code, Codex, ...), running headless under a runner, without a terminal. They start each
    session knowing almost nothing about `aw`, pay for every token they read, and cannot answer a prompt.
 2. **The owner**, in a terminal, occasionally. Readable text, the same commands.
-3. **Scripts and the UI starter**: `--json`, a stable contract.
+3. **Scripts and tests**: `--json`, a stable contract. The UI does not use `aw`: it calls the service's HTTP API
+   ([api.md](api.md)) directly, and `--json` output and API responses share the same versioned schemas.
 
 The main goal is **discoverability**: an agent that has never seen `aw` finds the right command and runs it right on
 the first or second try, without reading a manual.
@@ -301,7 +302,7 @@ Mutating commands also take `--dry-run`; creating commands take `--key` (4.10).
 |---|---|---|
 | text | stdout is a terminal | the owner; aligned columns, color for states, Markdown bodies as is |
 | TOON | stdout is not a terminal | agents (harness shells have no terminal); about 40% fewer tokens than JSON, parses into the same data |
-| JSON | `--json` | scripts, the UI starter, tests; versioned schema; no hints |
+| JSON | `--json` | scripts and tests; the same schemas as the service API the UI uses; no hints |
 
 Why not JSON for agents: AXI's benchmarks and herdr-voice show TOON costs fewer tokens and agents read it as well.
 Why not text for agents: text is not parseable and drifts; TOON is data. Why keep text: the owner reads it. The

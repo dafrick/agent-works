@@ -15,6 +15,8 @@ belongs (spec, ADR, or [decisions.md](decisions.md)).
   change. Claude Code's docs say to change the system prompt only in new conversations. → 1b design.
 - **Whether `idleCompaction` matters under `claude -p`.** The docs describe it for interactive sessions. → 1b spike.
 - **Where the UI port comes from** (fixed in `instance.toml`, or picked and registered). → 1a/1c design.
+- **Review the service API** ([api.md](api.md)) and its proposed decisions D57-D68, plus its open questions
+  (section 9.1). → owner review, then the 1a spec.
 - **Who may act as the owner.** Today: anyone on the machine without `AW_AGENT`. D56 guards the CLI against
   harness sessions; the UI's HTTP path, where most owner decisions come from, still accepts any local caller. How
   does the service recognise the owner's browser? → 1a design.

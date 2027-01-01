@@ -170,3 +170,31 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
   (`CLAUDECODE`, `CODEX_*`) and no `AW_AGENT` is set, `decide`, `todo done` and `inbox list --of` fail with
   `forbidden` unless `AW_OWNER=1`. The owner's own terminal is unaffected. It guards the CLI only; the owner decides
   mostly in the UI, whose path to the service is an open question.
+
+## Proposed: the service API (2027-01-01, pending the owner's review)
+
+From [api.md](api.md) section 9.2. Not decided until the owner has reviewed api.md.
+
+- **D57. One HTTP API under `/api/v1`** backs every store-backed `aw` command; CLI `--json` and API responses are
+  the same data object with the same schema id.
+- **D58. Identity per transport**: the unix socket (0600, peer uid checked) trusts `AW-Agent` and `AW-Watcher`
+  headers from the CLI; the TCP listener is owner-only and rejects identity headers.
+- **D59. Owner browser sessions**: `aw open` mints a one-time login link over the socket; an HttpOnly,
+  SameSite=Strict cookie signed with a per-instance `owner.secret`; Host and Origin checks, no CORS. A guard rail
+  and browser safety, not isolation (that needs agents under a separate Unix user, later).
+- **D60. GET never changes state**: the consuming read is `POST /inbox/{id}/read`; only it and `POST /inbox/done`
+  consume (D55).
+- **D61. Lists page with an opaque cursor** (`cursor`, `next_cursor`), `limit` default 100, maximum 500.
+- **D62. One error object and code table for both clients**, one HTTP status per code; new codes
+  `unauthenticated`, `bad_origin`, `key_conflict`, `unavailable`.
+- **D63. `Idempotency-Key` is `--key` and `dry_run=1` is `--dry-run`**; a reused key with a different request is
+  `key_conflict`.
+- **D64. Live updates are one SSE stream** of small typed events with a bounded `Last-Event-ID` backlog; clients
+  refetch through the normal routes.
+- **D65. Runners are woken by the same stream over the unix socket**, filtered to their agent, and reconcile with
+  the inbox on connect and every 5 minutes; no long-poll route.
+- **D66. The service parses schedule times**, so the CLI and the UI share one parser and one clock.
+- **D67. JSON Schemas in `agent_works/schemas/` and one route table generate the OpenAPI document** at
+  `/api/v1/openapi.json`; the UI starter declares the schema majors it needs.
+- **D68. Service start/stop/restart and core sync stay CLI-only** (they must work with the service down); team
+  runner operations go through the API.

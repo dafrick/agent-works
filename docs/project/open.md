@@ -7,9 +7,8 @@ belongs (spec, ADR, or [decisions.md](decisions.md)).
 
 - **Wire format and HTTP stack.** Standard library `http.server` or a small dependency; JSON shapes; how the runner
   is notified of new inbox items (server-sent events, long poll, or a signal). → 1a design.
-- **Review the `aw` CLI spec** ([cli.md](cli.md)) and its proposed decisions D43-D53, plus its own open questions
-  (section 9.1: TOON encoder, the owner's own harness sessions, consuming on `thread show`, how to consume
-  clerical). → owner review, then the 1a spec.
+- **`aw` CLI questions left** ([cli.md](cli.md) section 9.1): owner-only commands from the owner's own harness
+  sessions, and whether `thread show` consumes. → 1a design.
 - **How the agent tells the runner a turn ended at a natural break**, and how compaction is triggered then in
   headless Claude Code. → 1b design; may need a spike.
 - **How a role edit reaches a running agent.** A fresh session (`aw team restart --fresh`) versus a message with the

@@ -136,10 +136,9 @@ fixed at a session's first request; Anthropic advises saving progress to files.
   role (builder, analyst, reviewer, tester, researcher, or any other), so status can show what kind of work is
   running. (spec in 1a)
 
-## Proposed: the `aw` CLI (2026-12-31, pending the owner's review)
+## The `aw` CLI (2027-01-01)
 
-From [cli.md](cli.md) section 9.2. Not decided until the owner has reviewed cli.md; then move each line up, or drop
-it.
+From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
 
 - **D43. Output: text on a terminal, TOON otherwise, `--json` a versioned stable contract**; next-step hints in
   text and TOON only.
@@ -161,3 +160,7 @@ it.
   `--free-text` flag is dropped** (free text is always allowed, D20).
 - **D53. The CLI is checked by clerical** with a config generated from the command tree, plus pytest for
   `aw`-specific rules; an AXI-style agent benchmark runs on CLI changes and before releases, not blocking.
+  clerical moves to its own repo first ([herdr-voice#261](https://github.com/dafrick/herdr-voice/issues/261)),
+  and agent-works takes it as a pinned flake input.
+- **D54. TOON comes from the `toon-format` library** (the official Python implementation, MIT, no dependencies),
+  pinned, not an encoder of our own.

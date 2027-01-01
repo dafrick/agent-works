@@ -1006,15 +1006,14 @@ of more than 10% blocks the release until explained.
 
 ### 9.1 Open questions
 
-- **TOON in Python**: a vetted dependency or a small encoder of our own (TOON's spec is short)? Either way the
-  encoder is tested against the reference test suite. → 1a design.
 - **Owner's own harness sessions**: an interactive Claude Code session the owner runs in the project has no
   `AW_AGENT`, so it acts as the owner and could answer decisions. Should `aw` refuse owner-only commands when it
   detects a harness (`CLAUDECODE`, `CODEX_*`) without `AW_AGENT`, unless `AW_OWNER=1`? Ties to "who may run `aw`
   as the owner" in open.md. → 1a design.
 - **Consuming on `thread show`**: marking shown messages as read saves calls, but an agent skimming threads may
   consume items it has not acted on. Keep, or read only on `inbox read`? → benchmark tasks 4 and 5 decide.
-- **Consuming clerical**: pinning a herdr-voice revision vs waiting for its own repo. → before slice 1a's checks.
+- **Consuming clerical**: decided: it moves to its own repo
+  ([herdr-voice#261](https://github.com/dafrick/herdr-voice/issues/261)); until then, the pytest checks alone.
 
 ### 9.2 Decisions to add to decisions.md
 

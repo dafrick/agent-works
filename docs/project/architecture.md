@@ -180,16 +180,17 @@ One SQLite file per instance. Tables and their main columns:
   created_at                     last_item_at                   body       (markdown)
                                                                 important
                                                                 created_at
-                                                                state      open|decided|done|handled
-         +-----------------------------------------------+      consumed_at (for single-target kinds)
+                                                                state      open|decided|done|
+         +-----------------------------------------------+                 handled|withdrawn
          |                                               |      data       json (event payload,
          v                                               |                 decision answer, ...)
   item_recipients                decision_options        |
-  -----------------------        -----------------------  \__ one row per (item, recipient):
-  item_id   -> items             item_id  -> items            read state of messages and updates
-  recipient -> agents            position                     is per recipient
-  read_at                        label
-                                 chosen   (bool)
+  -----------------------        -----------------------  \__ one row per (item, recipient), for
+  item_id   -> items             item_id  -> items            every kind (D72): an item is in X's
+  recipient -> agents            position                     inbox exactly when X's row has no
+  consumed_at                    label                        consumed_at
+  consumed_how read|done|        chosen   (bool)
+    decided|handled|withdrawn
 
   agent_status                   sub_agents                     phases
   -----------------------        -----------------------        ----------------------------------
@@ -219,12 +220,18 @@ in `scheduled.thread_id` if set, otherwise in a new thread whose id is then save
 then moves its `due_at` to the next time):
 
 ```
-  message / update   (per recipient)   unread ---- read ----> consumed
-  decision                             open ---- decide(option | free text) ----> decided
-  todo                                 open ---- done ----> done
-  event                                open ---- handled by target ----> handled
-                                       any consumed item ---- retention age ----> pruned
+  kind               recipients         recipient row closed by           items.state
+  message / update   one or more        aw inbox read | done  (read)      open (messages have no end state)
+  decision           the owner          aw decide            (decided)    open -> decided
+  todo               the owner          aw todo done         (done)       open -> done
+  event              the target agent   aw inbox done        (handled)    open -> handled
+  decision / todo    (author withdraws) aw ... withdraw      (withdrawn)  open -> withdrawn
+
+  an item whose state is final and whose recipient rows are all consumed ---- retention age ----> pruned
 ```
+
+Consumption is always per recipient, in `item_recipients` (D72). `items.state` is the item's own lifecycle, which
+the owner's queues and thread views show; changing it and closing the recipient rows happen in one transaction.
 
 ## 6. The runner
 

@@ -182,6 +182,10 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
   (`--worktree-of`, how agent-works builds agent-works). `aw init --core-checkout` does both in one step;
   `aw core use <version>` moves between releases and `aw core release` goes back to vanilla. Extends D37.
 
+- **D72. Consumption is always per recipient.** Every item has one `item_recipients` row per recipient with
+  `consumed_at` and `consumed_how` (read, done, decided, handled, withdrawn); an item is in someone's inbox exactly
+  when their row is open. `items.state` keeps the item's own lifecycle; `items.consumed_at` is dropped.
+
 ## Proposed: the service API (2027-01-01, pending the owner's review)
 
 From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not decided until the owner has reviewed api.md.

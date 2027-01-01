@@ -59,6 +59,8 @@ item in the same thread.
 
 - **Consumed** items leave the inbox and the owner's queues. They are kept, and pruned later by a retention policy.
 - The **inbox** of an agent (or the owner) is everything addressed to it and not yet consumed by it.
+- Consumption is tracked **per recipient** for every kind (D72). A message to two agents stays in the inbox of the
+  one that has not read it yet; a decision has one recipient, the owner, and answering it consumes it.
 - Items can be marked **important**.
 
 ### Message format

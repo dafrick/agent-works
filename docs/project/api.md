@@ -251,7 +251,7 @@ Proposed design:
   opens url in the browser -------------------------------------->  GET /login?t=...
                                 check token, burn it          <----
                                 Set-Cookie: aw_session=<signed>; HttpOnly;
-                                  SameSite=Strict; Path=/; Max-Age=2592000
+                                  SameSite=Strict; Path=/; Max-Age=7776000
                                 303 -> /                       ---->  UI loads, calls /api/v1/...
 ```
 
@@ -263,8 +263,12 @@ Proposed design:
   over the socket, prints the URL and opens it with `xdg-open` unless `--print`. That route MUST exist on the
   socket only and MUST refuse agents and watchers. `GET /login?t=` exists on TCP only; the token is single use and
   expires after 60 s; the response sets the cookie and redirects, so the token does not stay in the address bar.
+- **Sign in once per browser, never a password.** A session is renewed on use: any request with a valid cookie
+  that is more than a day old gets a fresh `Set-Cookie`, so a session only ends after 90 days without any use, or
+  with `aw open --revoke-all`. A tab that stays open for weeks keeps working, across sleep and service restarts.
+  A new browser or device (a phone over Tailscale) gets its link from `aw open --print`.
 - **Every API request on TCP** MUST carry a valid `aw_session` cookie, else 401 `unauthenticated` with the hint
-  `aw open`. Static UI files do not need it, so the UI can show "run `aw open`".
+  `aw open`. Static UI files do not need it, so the UI shows "run `aw open`" and never a password form.
 - **Host check** (DNS rebinding): `Host` MUST be `127.0.0.1:<port>` or `localhost:<port>`, or a name listed in
   `instance.toml` `[ui] allowed_hosts` (for the owner's tunnel). Else 403 `bad_origin`.
 - **Origin check** (CSRF): every non-GET request MUST have an `Origin` equal to an allowed `http://<host>`; a GET
@@ -589,6 +593,18 @@ data: {"type": "item.created", "id": "i231", "kind": "decision", "thread": "t42"
   inbox, its threads, its status, schedules targeting it and `agent.wake` for itself.
 - Before shutdown the service closes streams; clients reconnect with backoff (at most 30 s).
 - The service MAY cap concurrent streams (default 16) and answer more with 503 `unavailable`.
+- **One stream for all tabs.** Browsers allow about six HTTP/1.1 connections per origin, and each stream holds one.
+  The UI starter MUST share one stream across its tabs (a `SharedWorker`, or one leader tab relaying through a
+  `BroadcastChannel`).
+- **Catching up after sleep.** Browsers throttle background tabs and laptops sleep. When a tab becomes visible
+  again (`visibilitychange`), the UI MUST check that the stream is live (a heartbeat arrived within 2 intervals),
+  reconnect if not, and refetch what it shows.
+- **Why SSE and REST** (D64): almost all traffic is server to UI; the UI writes only when the owner acts, as normal
+  requests. SSE is plain HTTP, so it shares the server, the unix socket for runners, the cookie and the Host and
+  Origin checks, passes any tunnel, and reconnects with `Last-Event-ID` by itself. Rejected: WebSocket (two-way,
+  which nothing needs; a dependency or much more code; resume by hand), polling (late and wasteful; kept only as
+  the reconcile fallback), long polling (a second mechanism), GraphQL subscriptions or gRPC-web (heavy tooling),
+  local-first sync (a second data model), WebTransport (needs HTTP/3).
 
 ### 5.2 Waking runners
 
@@ -720,8 +736,7 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
   depend on the choice. → 1a design.
 - **UI port** (open.md): fixed in `instance.toml` or picked and registered. The Host and Origin checks need it at
   start either way. → 1a/1c design.
-- **Owner browser authentication**: section 3.2 is proposed. To settle in 1a: session lifetime (30 days
-  proposed), whether `aw open` should be guarded more than D56 does, and whether to record the channel on what the owner does
+- **Owner browser authentication**: section 3.2 is proposed. To settle in 1a: whether `aw open` should be guarded more than D56 does, and whether to record the channel on what the owner does
   (`data.channel`: `ui` or `cli`), so the owner can tell their own actions from an agent acting as owner.
 - **`from` versus `author`**: cli.md uses `from` in `inbox list` and `author` in `thread show` for the same thing.
   Pick one before the schemas freeze at `/1`. → 1a spec.

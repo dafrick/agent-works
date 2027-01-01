@@ -477,7 +477,7 @@ anyone on the machine without `AW_AGENT` is the owner (an open question in [open
 | `schedule add` | yes, `--to` required | to self (default) or another named agent | no |
 | `schedule cancel` | any | ones it authored or that target it | no |
 | `phase set`, `metrics record` | yes | yes | `metrics record` only |
-| `team start/stop/restart/wake`, `service *`, `core sync/checkout/use/release` | yes | yes, with `--reason` | no |
+| `team start/stop/restart/wake`, `service *`, `core sync/checkout/use` | yes | yes, with `--reason` | no |
 | `init`, `open` | yes | no | no |
 
 Why these:
@@ -863,8 +863,7 @@ aw core [status]
 aw core sync [--reason <text>] [--dry-run]
 aw core checkout [--path <dir>] [--from <git url>] [--ref <tag|branch>] [--reason <text>] [--dry-run]
 aw core checkout --worktree-of <repo> [--ref <branch>] [--reason <text>] [--dry-run]
-aw core use <version> [--reason <text>] [--dry-run]
-aw core release [--force] [--reason <text>] [--dry-run]
+aw core use [<version>] [--force] [--reason <text>] [--dry-run]
 ```
 
 - `service status` works with the service down (it reads systemd): `state, since, socket, port, store, core`.
@@ -883,11 +882,11 @@ aw core release [--force] [--reason <text>] [--dry-run]
   Then it sets `source = "path:<dir>"` and `owned_by` in `instance.toml`, runs `core sync`, and hints
   `aw service restart`. Several instances may adopt one clone; `core status` says so, because a commit there
   reaches all of them at their next sync.
-- `core use <version>`: on a vanilla instance, moves to another release, then syncs. On a checkout it is
-  `wrong_kind` with the hint `aw core release`.
-- `core release`: back to vanilla at the checkout's base version. A checkout `aw` owns is removed; it refuses while
-  its branch has commits that are neither upstream nor pushed anywhere, unless `--force`. An adopted clone is never
-  touched: `aw` only stops using it.
+- `core use [<version>]`: go to a released version, from anywhere (D74). On a vanilla instance it moves to that
+  release. On a checkout it goes back to vanilla, at `<version>` or, without one, at the checkout's base version: a
+  checkout `aw` owns is removed, and `use` refuses while its branch has commits that are neither upstream nor
+  pushed anywhere, unless `--force`; an adopted clone is never touched, `aw` only stops using it. Then it syncs.
+  Same version on a vanilla instance: no-op.
 
 ```
 $ aw core
@@ -903,7 +902,7 @@ help[1]:
 ```
 
 Examples: `aw service restart --reason "deploy local patch"`, `aw core checkout --path ~/projects/agent-works-core`,
-`aw core checkout --worktree-of .`, `aw core release --dry-run`.
+`aw core checkout --worktree-of .`, `aw core use --dry-run`.
 
 ### 6.14 `aw help`, `aw commands`, `aw --version`
 

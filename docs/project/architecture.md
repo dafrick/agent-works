@@ -156,7 +156,7 @@ discoverability, output modes, every command); the sketch below is the overview 
   aw metrics   show | record <name> <value>
   aw team      list | start <agent> | stop <agent> | restart <agent> | wake <agent>
   aw service   start | stop | status                        (usually via systemd)
-  aw core      status | sync | checkout [--path d | --worktree-of r] | use <version> | release
+  aw core      status | sync | checkout [--path d | --worktree-of r] | use [<version>]
   aw init      [--mode] [--team] [--harness] [--core <v>] [--core-checkout | --core-worktree-of r]   (slice 1d)
   aw open      one-time login link for the UI
   aw starter add ...    aw new <kind> <name>                  (later slices)
@@ -438,8 +438,8 @@ How an instance gets its source (D70, D71):
      +-- aw core checkout --path <your clone>  adopt a clone you already have, as it is          (you own it)
      +-- aw core checkout --worktree-of <repo> a worktree pinned to main (agent-works itself)    (aw owns it)
      |
-  aw core use <version>           another release, vanilla only
-  aw core release                 back to vanilla; an adopted clone is never touched
+  aw core use [<version>]         a released version, from anywhere: from a checkout, back to vanilla
+                                  (an adopted clone is never touched)
 ```
 
 1. **Change**: the PM (through a builder) commits on `local/<instance>` and runs `just check`.

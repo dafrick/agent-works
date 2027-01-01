@@ -180,7 +180,7 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
   owns (in the state dir, or at `--path`), an existing clone adopted as it is (`--path` to a clone you already
   have, for example next to your project; `aw` never switches its branch or deletes it), or a worktree of a repo
   (`--worktree-of`, how agent-works builds agent-works). `aw init --core-checkout` does both in one step;
-  `aw core use <version>` moves between releases and `aw core release` goes back to vanilla. Extends D37.
+  `aw core use [<version>]` goes to a released version from anywhere (D74). Extends D37.
 
 - **D72. Consumption is always per recipient.** Every item has one `item_recipients` row per recipient with
   `consumed_at` and `consumed_how` (read, done, decided, handled, withdrawn); an item is in someone's inbox exactly
@@ -188,6 +188,11 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
 
 - **D73. No second harness adapter on the roadmap.** Packaging and the first public release become slice 9,
   continuous mode slice 10. The adapter interface stays, so Codex or another harness can be added when needed.
+
+- **D74. `aw core use [<version>]` is the one way to a released version**, from a vanilla instance or from a
+  checkout; there is no `aw core release` (it reads as cutting a release) and no `revert` (it reads as git's undo
+  of commits). From a checkout it removes a clone `aw` owns, refuses while that has unpushed commits unless
+  `--force`, and never touches an adopted clone.
 
 ## Proposed: the service API (2027-01-01, pending the owner's review)
 

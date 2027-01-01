@@ -67,9 +67,10 @@ Legend: **ADR** = to become an ADR in the slice named; **spec** = to become requ
   (systemd user service, headless session in stream-JSON, session id stored, resume after restart). (ADR in 1b)
 - **D25. One long session per named agent by default.** No fresh session after idle gaps, for simplicity.
 - **D26. Keep the harness's default compaction thresholds**; add compaction instructions; compact at natural breaks.
-- **D27. Each named agent has persistent memory** for what has no other home (what it learned), and prefers canonical external state (issues, ADRs, OpenSpec, git). (principle 7) How memory works sits
-  behind an abstraction, because it will change with the models: see open.md. A plain markdown file per agent is
-  the working assumption, not a decision.
+- **D27. Each named agent has persistent memory** for what has no other home (what it learned), and prefers
+  canonical external state (issues, ADRs, OpenSpec, git). (principle 7) How memory works sits behind an
+  abstraction, because it will change with the models: see open.md. A plain markdown file per agent is the working
+  assumption, not a decision.
 - **D28. Runner budget is configurable per agent, off by default.**
 
 Basis for D25-D27: research on 2026 guidance (Anthropic docs for Opus 5.5/5.6 and Sonnet 5.6, Claude Code docs).
@@ -171,35 +172,6 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
   `forbidden` unless `AW_OWNER=1`. The owner's own terminal is unaffected. It guards the CLI only; the owner decides
   mostly in the UI, whose path to the service is an open question.
 
-## Instance setup and the core source (2027-01-01)
-
-- **D70. `aw init` sets up an instance with a vanilla core** (`pypi:agent-works==<version>`), flags only, every
-  flag with a default, never overwriting a customised file. A basic version is part of slice 1d and sets up this
-  repo's own instance; slice 7 adds the starter catalog and guided setup. ([cli.md](cli.md) 6.16)
-- **D71. `aw core checkout` switches an instance to a checkout of the core, any time after init**: a clone `aw`
-  owns (in the state dir, or at `--path`), an existing clone adopted as it is (`--path` to a clone you already
-  have, for example next to your project; `aw` never switches its branch or deletes it), or a worktree of a repo
-  (`--worktree-of`, how agent-works builds agent-works). `aw init --core-checkout` does both in one step;
-  `aw core use [<version>]` goes to a released version from anywhere (D74). Extends D37.
-
-- **D72. Consumption is always per recipient.** Every item has one `item_recipients` row per recipient with
-  `consumed_at` and `consumed_how` (read, done, decided, handled, withdrawn); an item is in someone's inbox exactly
-  when their row is open. `items.state` keeps the item's own lifecycle; `items.consumed_at` is dropped.
-
-- **D73. No second harness adapter on the roadmap.** Packaging and the first public release become slice 9,
-  continuous mode slice 10. The adapter interface stays, so Codex or another harness can be added when needed.
-
-- **D74. `aw core use [<version>]` is the one way to a released version**, from a vanilla instance or from a
-  checkout; there is no `aw core release` (it reads as cutting a release) and no `revert` (it reads as git's undo
-  of commits). From a checkout it removes a clone `aw` owns, refuses while that has unpushed commits unless
-  `--force`, and never touches an adopted clone.
-
-- **D75. The two mandatory roles are the Engineering Manager (`em`) and the Operations Manager (`om`).** The
-  Process Manager is renamed because "PM" reads as product or project manager; "Operations" keeps what the role
-  does: metrics, the dashboard, runners, the core, and the process itself.
-- **D76. Every write names its recipients in full** (handle and title), so a mistyped handle shows at once;
-  detail views use both, compact lists the handle only. ([cli.md](cli.md) 4.15)
-
 ## Proposed: the service API (2027-01-01, pending the owner's review)
 
 From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not decided until the owner has reviewed api.md.
@@ -224,10 +196,35 @@ From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not dec
   the inbox on connect and every 5 minutes; no long-poll route.
 - **D66. The service parses schedule times**, so the CLI and the UI share one parser and one clock.
 - **D67. JSON Schemas in `agent_works/schemas/` and one route table generate the OpenAPI document** at
-  `/api/v1/openapi.json`; the UI starter declares the schema majors it needs.
-- **D68. Service start/stop/restart, `aw init` and the `aw core` commands stay CLI-only** (they must work with the service down); team
-  runner operations go through the API.
+  `/api/v1/openapi.json`; the UI starter declares the API range it needs (D69).
+- **D68. Service start/stop/restart, `aw init` and the `aw core` commands stay CLI-only** (they must work with the
+  service down); team runner operations go through the API.
 - **D69. The API is versioned with semver**, separate from the core's version: the major is in the path
   (`/api/v1`) and in every schema id, minor for compatible additions, patch for fixes; shown in `AW-API-Version`,
   `/meta` and OpenAPI; the previous major is served for two minor core releases; CI fails a contract change
   without the matching bump.
+
+## Instance setup and the core source (2027-01-01)
+
+- **D70. `aw init` sets up an instance with a vanilla core** (`pypi:agent-works==<version>`), flags only, every
+  flag with a default, never overwriting a customised file. A basic version is part of slice 1d and sets up this
+  repo's own instance; slice 7 adds the starter catalog and guided setup. ([cli.md](cli.md) 6.16)
+- **D71. `aw core checkout` switches an instance to a checkout of the core, any time after init**: a clone `aw`
+  owns (in the state dir, or at `--path`), an existing clone adopted as it is (`--path` to a clone you already
+  have, for example next to your project; `aw` never switches its branch or deletes it), or a worktree of a repo
+  (`--worktree-of`, how agent-works builds agent-works). `aw init --core-checkout` does both in one step;
+  `aw core use [<version>]` goes to a released version from anywhere (D74). Extends D37.
+- **D72. Consumption is always per recipient.** Every item has one `item_recipients` row per recipient with
+  `consumed_at` and `consumed_how` (read, done, decided, handled, withdrawn); an item is in someone's inbox exactly
+  when their row is open. `items.state` keeps the item's own lifecycle; `items.consumed_at` is dropped.
+- **D73. No second harness adapter on the roadmap.** Packaging and the first public release become slice 9,
+  continuous mode slice 10. The adapter interface stays, so Codex or another harness can be added when needed.
+- **D74. `aw core use [<version>]` is the one way to a released version**, from a vanilla instance or from a
+  checkout; there is no `aw core release` (it reads as cutting a release) and no `revert` (it reads as git's undo
+  of commits). From a checkout it removes a clone `aw` owns, refuses while that has unpushed commits unless
+  `--force`, and never touches an adopted clone.
+- **D75. The two mandatory roles are the Engineering Manager (`em`) and the Operations Manager (`om`).** The
+  Process Manager is renamed because "PM" reads as product or project manager; "Operations" keeps what the role
+  does: metrics, the dashboard, runners, the core, and the process itself.
+- **D76. Every write names its recipients in full** (handle and title), so a mistyped handle shows at once;
+  detail views use both, compact lists the handle only. ([cli.md](cli.md) 4.15)

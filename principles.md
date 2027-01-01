@@ -22,7 +22,7 @@ kinds of parts:
 ## 2. We build agent-works with agent-works
 
 We use agent-works to build agent-works as early as possible. The first team is
-the smallest one that works: an Engineering Manager and a Operations Manager, the
+the smallest one that works: an Engineering Manager and an Operations Manager, the
 only two mandatory named agents.
 
 ## 3. Agnostic to the LLM harness

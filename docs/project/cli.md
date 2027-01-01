@@ -1,9 +1,9 @@
 # The `aw` CLI
 
 The specification of `aw`, the one CLI that named agents and the owner use (principle 3). It refines the command
-sketch in [architecture.md](architecture.md) section 4 and answers the open question "exact `aw` command names and
-output" ([open.md](open.md)). When slice 1a turns this into OpenSpec requirements, the spec becomes the source of
-truth and this file shrinks to the reasons.
+sketch in [architecture.md](architecture.md) section 4 and answers what was the open question "exact `aw` command
+names and output" (now D43-D56 in [decisions.md](decisions.md)). When slice 1a turns this into OpenSpec
+requirements, the spec becomes the source of truth and this file shrinks to the reasons.
 
 Words: MUST, SHOULD and MAY as in RFC 2119. "Agent" means a named agent unless it says sub-agent. Terms are defined
 in [concepts.md](concepts.md). Written 2026-12-31.
@@ -385,7 +385,7 @@ an item id means its thread (`aw reply i108 ...` replies in i108's thread).
   that architecture section 7 asks for.
 - `--dry-run` on every mutating command: full validation against the service (ids exist, permissions, resolved
   times), then prints what would happen, prefixed `dry run:`, exit 0. For `outside` commands (`service`, `team
-  start|stop|restart`, `core sync`) it prints the systemd or uv actions it would take.
+  start|stop|restart`, `core sync|checkout|use`, `init`) it prints the systemd, git or uv actions it would take.
 
 ### 4.11 Time input (`aw schedule`)
 
@@ -512,7 +512,7 @@ Why these:
 no `AW_AGENT`, so it would act as the owner. When `aw` sees a harness (`CLAUDECODE`, `CODEX_*`) and no `AW_AGENT`,
 the owner-only commands (`decide`, `todo done`, `inbox list --of`) fail with `forbidden` and the hint "answer in
 the UI, or set AW_OWNER=1 if this really is you". Everything else works as the owner. The UI does not go through
-`aw`, so this guard does not cover it (section 9.1).
+`aw`, so this guard does not cover it (section 9.1; proposed: [api.md](api.md) 3.2, D59).
 
 **Sub-agents, v1 limitation.** Sub-agents inherit their parent's environment, so `aw` sees them as the parent and
 cannot tell them apart (architecture section 3). In v1 the rule "sub-agents don't message, post or decide" is
@@ -957,7 +957,7 @@ Marked `since` in the tree only when built; listed here so names are reserved.
 - `aw watcher list|run <name> --once [--dry-run]|test <name>` (slice 4): `run --once --dry-run` prints the events it
   would emit.
 - `aw setup hook [--harness claude|codex] [--dry-run]` (maybe): AXI's opt-in hook for sessions the runner does not
-  manage. See the open question on owner sessions.
+  manage. Owner sessions without `AW_AGENT` are covered by D56 (section 5).
 
 ### 6.16 `aw init` (slice 1d)
 
@@ -1012,8 +1012,8 @@ Recommendation: **reuse clerical** for the black-box rules, and write the `aw`-s
   pty with `NO_COLOR`, an open empty stdin pipe, leftover processes), with rule ids, no warnings, and a config with
   reasons for every rule turned off. It is Apache-2.0, a standalone crate with no dependency on herdr-voice, made to
   be spun out (ADR 0004). Writing a Python twin would duplicate it and drift.
-- Cost: a Rust build in the devShell. Pin it as a flake input on a herdr-voice revision (or its own repo once spun
-  out), built with Nix, so `just cli-check` needs no Rust toolchain from the developer. This crosses principle 4
+- Cost: a Rust build in the devShell. Pin it as a flake input on its own repo, once spun out of herdr-voice (D53),
+  built with Nix, so `just cli-check` needs no Rust toolchain from the developer. This crosses principle 4
   only for repo tooling, not for the instance's process.
 - Rules we need and clerical lacks (CLI-6 naming, CLI-11 no hints in JSON, CLI-15 EPIPE, CLI-16 version) are
   general: contribute them to clerical. Rules about `aw` itself (permissions, idempotency, dry-run leaves the store
@@ -1079,12 +1079,13 @@ of more than 10% blocks the release until explained.
 - **The UI as the owner's channel**: owner decisions come mostly from the UI, which talks to the service over HTTP
   on 127.0.0.1, not through `aw`, so the `AW_OWNER` guard (D56) does not cover it. Any process on the machine,
   agents included, could call that API as the owner. How does the service know a request comes from the owner's
-  browser (for example a per-instance owner secret the UI holds as a cookie, or a separate socket), given that
-  agents run as the same Unix user? → 1a design, with "who may run `aw` as the owner" in open.md.
-- **Consuming clerical**: decided: it moves to its own repo
-  ([herdr-voice#261](https://github.com/dafrick/herdr-voice/issues/261)); until then, the pytest checks alone.
+  browser, given that agents run as the same Unix user? Proposed in [api.md](api.md) 3.2 (D58, D59): `aw open` and
+  a signed session cookie. → owner review of api.md, then 1a design, with "who may act as the owner" in open.md.
 
-### 9.2 Decisions to add to decisions.md
+### 9.2 Decisions, now in decisions.md
+
+The owner agreed to these; [decisions.md](decisions.md) is the record (its D53 adds that clerical moves to its own
+repo first) and also holds the later D54-D56 and D70-D76.
 
 - **D43. Output: text on a terminal, TOON otherwise, `--json` a versioned stable contract**; next-step hints in
   text and TOON only.

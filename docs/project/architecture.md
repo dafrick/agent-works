@@ -142,7 +142,7 @@ discoverability, output modes, every command); the sketch below is the overview 
   aw thread    show <id> | reply <id> <text>
   aw send      <agent|owner> <text> [--important]          new thread, kind message
   aw post      update <text>
-               decision <question> --option <a> --option <b> [--free-text]
+               decision <question> --option <a> --option <b>
                todo <text>
   aw decide    <id> <option|text>                          owner answers a decision
   aw status    set <active|idle|blocked> [--doing <text>]
@@ -150,20 +150,20 @@ discoverability, output modes, every command); the sketch below is the overview 
                                                             parent reports sub-agents
                show [<agent>]
   aw event     emit <agent> <type> [--source s] [--data json] | list
-  aw schedule  <when> <text> [--to <agent>] [--thread <id>] [--link url] [--every <rule>]   default: to self
+  aw schedule  add <when> <text> [--to <agent>] [--thread <id>] [--link url] [--every <rule>]   default: to self
                list [--all] | cancel <id>
   aw phase     show | set <name> [--note text]
   aw metrics   show | record <name> <value>
   aw team      list | start <agent> | stop <agent> | restart <agent> | wake <agent>
-  aw service   start | stop | status                        (usually via systemd)
+  aw service   start | stop | restart | status              (usually via systemd)
   aw core      status | sync | checkout [--path d | --worktree-of r] | use [<version>]
   aw init      [--mode] [--team] [--harness] [--core <v>] [--core-checkout | --core-worktree-of r]   (slice 1d)
   aw open      one-time login link for the UI
   aw starter add ...    aw new <kind> <name>                  (later slices)
 ```
 
-cli.md changes a few names: `aw schedule add <when> ...`, `aw decision`/`aw todo` modules, `aw reply`, and no
-`--free-text` flag (proposed D52).
+cli.md adds a few names: `aw decision`/`aw todo` modules and the `aw reply` alias (D44); a decision always allows
+a free-text answer, so there is no `--free-text` flag (D52).
 
 ## 5. Data model
 
@@ -295,6 +295,7 @@ one at a time per agent: never two resumes of one session at once.
   instructions, paths and IDs word for word, open threads). Ask for compaction at natural breaks, between wakes.
 - **Memory**: through the memory provider (below); the adapter gives it back after compaction (in Claude Code: a
   `SessionStart` hook with matcher `compact`).
+- **Budget**: optional per agent in `team.toml`; off by default.
 
 ### Memory provider
 
@@ -320,7 +321,6 @@ provider can replace this one without changing the runner.
 Research behind this (2026-12-30): every major harness and API now keeps memory as files or path-addressed notes
 with a small always-loaded index; on real coding tasks, retrieval-based memory systems mostly did no better than no
 memory, while injecting verified notes helped (VibeMemBench, Sep 2026).
-- **Budget**: optional per agent in `team.toml`; off by default.
 
 ### Harness adapters
 
@@ -400,8 +400,8 @@ reads the instance's project path from `~/.config/agent-works/instances.toml`.
 - Python 3.13, standard library first, distributed with uv (D35). SQLite through the standard `sqlite3` module,
   behind one store module; the service is its only writer (D36). Schema migrations run at service start; the
   service refuses to start on a store newer than its code.
-- HTTP: a small server (the standard library, or a small dependency if slice 1 needs one); the choice and the
-  wire format are fixed in slice 1.
+- HTTP: a small server (the standard library, or a small dependency if slice 1 needs one), chosen in slice 1; the
+  API itself is specified in [api.md](api.md).
 - The CLI is a Python entry point `aw` in the `agent-works` package.
 - Processes: systemd user services on Linux. macOS (launchd) later, if needed.
 - Repo tooling: see ADR 0002 (Nix devShell, `just`, checks).

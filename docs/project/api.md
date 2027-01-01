@@ -348,8 +348,8 @@ Who: O owner, A named agent, W watcher. "socket" means the route exists on the u
 | `GET /login?t=` | (browser) | TCP only | redirect |
 | `GET /api/v1/openapi.json` | (none) | O A W | OpenAPI 3.1 |
 
-CLI-only, no route: `aw help`, `aw commands`, `aw --version` (from the command tree), `aw service start|stop|restart`
-and `aw core sync` (section 4.12). Watchers have no inbox and get `forbidden` on inbox routes.
+CLI-only, no route: `aw help`, `aw commands`, `aw --version` (from the command tree), `aw service start|stop|restart`,
+`aw core sync|checkout|use` and `aw init` (section 4.12). Watchers have no inbox and get `forbidden` on inbox routes.
 
 Shape sketches below omit `schema`, as cli.md does. Common errors (`forbidden`, `unknown_flag`, `unauthenticated`,
 `bad_origin`, `core_mismatch`, `internal`) apply everywhere and are not repeated.
@@ -499,7 +499,8 @@ Errors: `bad_time` (with both readings for a DST gap), `missing_arg` (owner with
   restarted em: role prompt changed"). Returns `{agent, runner, action, noop, update?}`. Starting a running runner
   is a no-op. These need the service up, which is fine: runners need it too.
 - `GET /service`: `{state: "up", since, socket, port, store, core}` as the running service knows it.
-- `GET /core`: `{source, version, local_commits, venv}` (D37), computed by the same library function the CLI uses.
+- `GET /core`: `{source, owned_by, version, branch, ahead_of_upstream, venv}` (D37, D71; cli.md 6.13), computed
+  by the same library function the CLI uses.
 
 CLI-only, because they act on systemd or uv and must work with the service down or restarting:
 
@@ -521,7 +522,7 @@ The UI may read `/service` and `/core` and show drift ("0.1.0 + 2 local commits"
 
 ```
 event: hello
-data: {"schema": "aw.stream/1", "version": "0.1.0", "last_id": 8812}
+data: {"schema": "aw.stream/1", "api_version": "1.0.0", "core_version": "0.1.0", "last_id": 8812}
 
 id: 8813
 event: item.created
@@ -695,31 +696,7 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
   writes the spec.
 - **Memory routes** for the UI (each agent's memory with history, `owner_edit`, architecture section 6). → 1b.
 
-### 9.2 Decisions to add to decisions.md
+### 9.2 Proposed decisions
 
-- **D57. One HTTP API under `/api/v1`** backs every store-backed `aw` command; CLI `--json` and API responses are
-  the same data object with the same schema id.
-- **D58. Identity per transport**: the unix socket (0600, peer uid checked) trusts `AW-Agent` and `AW-Watcher`
-  headers from the CLI; the TCP listener is owner-only and rejects identity headers.
-- **D59. Owner browser sessions (proposed, decided in 1a)**: `aw open` mints a one-time login link over the
-  socket; an HttpOnly, SameSite=Strict cookie signed with a per-instance `owner.secret`; Host and Origin checks, no
-  CORS. A guard rail and browser safety, not isolation.
-- **D60. GET never changes state**: consuming read is `POST /inbox/{id}/read`; only it and `POST /inbox/done`
-  consume (D55).
-- **D61. Lists page with an opaque cursor** (`cursor`, `next_cursor`), `limit` default 100 and maximum 500; `fields`
-  and `full` as in the CLI.
-- **D62. Errors use one error object and code table for both clients**, one HTTP status per code; new codes
-  `unauthenticated`, `bad_origin`, `key_conflict`, `unavailable`.
-- **D63. `Idempotency-Key` is `--key` and `dry_run=1` is `--dry-run`**; a reused key with a different request is
-  `key_conflict`.
-- **D64. Live updates are one SSE stream** of small typed events with a bounded `Last-Event-ID` backlog and `reset`;
-  clients refetch through the normal routes.
-- **D65. Runners are woken by the same stream over the unix socket**, filtered to their agent, and reconcile with
-  the inbox on connect and every 5 minutes; no long-poll route.
-- **D66. The service parses schedule times**, so the CLI and the UI share one parser and one clock.
-- **D67. JSON Schemas in `agent_works/schemas/` and one route table are the source of the OpenAPI document** at
-  `/api/v1/openapi.json`; the UI starter declares the API range it needs.
-- **D69. The API is versioned with semver**, separate from the core's version: the major is in the path and every
-  schema id, minor for compatible additions, patch for fixes; shown in `AW-API-Version`, `/meta` and OpenAPI; the
-  previous major is served for two minor core releases; CI fails a contract change without the matching bump.
-- **D68. Service start/stop/restart and core sync stay CLI-only**; team runner operations go through the API.
+D57-D69 are recorded in [decisions.md](decisions.md), under "Proposed: the service API", pending the owner's
+review. They are kept only there, so the two lists cannot drift apart.

@@ -140,6 +140,6 @@ The first provider is our own, plain files (D38), in the same format as Claude C
 named agent, one memory per file with a short frontmatter (`name`, `description`, and a `type`: `user` for what it
 knows about the owner, `feedback` for guidance and lessons, `project` for facts about the work, `reference` for
 pointers), and `MEMORY.md` as an index of one line per memory. Memory links to canonical state and never copies it:
-open conversations are `aw` threads, and commitments are scheduled messages (below), not memory. The harness's own
+open conversations are `aw` threads, and commitments are scheduled messages (above), not memory. The harness's own
 memory (Claude Code auto memory, Codex memories) is turned off, so memory behaves the same in every harness; using
 the same format keeps the models on familiar ground and makes the built-in memory easy to test as a variant.

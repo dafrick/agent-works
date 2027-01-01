@@ -13,7 +13,7 @@ One person can now run several AI coding agents at once, for days. Without struc
 ## What agent-works is
 
 A backbone for running a **team of AI agents** on a codebase, led by one human, the **owner**. The owner runs the
-team from **one web page** and talks only to a small number of **named agents** (an Engineering Manager, a Process
+team from **one web page** and talks only to a small number of **named agents** (an Engineering Manager, an Operations
 Manager, and whoever else the team needs). Named agents do the work through **sub-agents** they start and manage.
 
 agent-works provides:

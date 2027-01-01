@@ -39,14 +39,15 @@ parallel once 1a's interfaces are fixed.
 
 - **1a. Service, store and CLI**: instance discovery (cwd, worktrees, `AW_INSTANCE`, `AW_AGENT`), the service
   process, SQLite store, items and threads with all five kinds and consumption, decisions with options and free
-  text, `aw inbox|thread|send|post|decide|status|event|team list`. Product ADRs: Python + SQLite, one service per
-  instance, one CLI, HTTP over a unix socket.
+  text, `aw inbox|thread|send|reply|post|decision|decide|todo|status|event|schedule|team list`. Product ADRs:
+  Python + SQLite, one service per instance, one CLI, HTTP over a unix socket.
 - **1b. Runner and Claude Code adapter**: the wake loop, session policy (one long session, role in the system
-  prompt, compaction instructions, state file, optional budget), systemd user units, `aw team start|stop|restart|wake`.
-  ADRs: runner per named agent, harness adapters.
-- **1c. Starter UI**: served by the service; inbox, threads with reply, decisions, to-dos, team status; live updates.
+  prompt, compaction instructions, memory through the memory provider, optional budget), systemd user units,
+  `aw team start|stop|restart|wake`. ADRs: runner per named agent, harness adapters.
+- **1c. Starter UI**: served by the service; inbox, threads with reply, decisions, to-dos, team status; live updates;
+  `aw open` and the owner's browser login (D59).
 - **1d. Process repo and first team**: `.agent-works/` layout, team prompt, EM and OM role starters, process log
-  format; a basic, flags-only `aw init` and `aw core checkout|use|release` (D70, D71), used to set up this repo's
+  format; a basic, flags-only `aw init` and `aw core checkout|use` (D70, D71, D74), used to set up this repo's
   own instance (`aw init --core-worktree-of .`). ADR: core vs starters, nested process repo.
 
 Done when: EM and OM run on this repo as systemd services, the owner talks to them only through the UI, and the EM

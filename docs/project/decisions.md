@@ -176,9 +176,9 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
   mostly in the UI, whose path to the service is an open question. (amended by D84: the guard protects answering
   and completing items addressed to `@owner`, not a fixed command list)
 
-## Proposed: the service API (2027-01-01, pending the owner's review)
+## The service API (2027-01-01)
 
-From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not decided until the owner has reviewed api.md.
+From [api.md](api.md); the owner reviewed and agreed to all of them on 2027-01-01.
 
 - **D57. One HTTP API under `/api/v1`** backs every store-backed `aw` command; CLI `--json` and API responses are
   the same data object with the same schema id.

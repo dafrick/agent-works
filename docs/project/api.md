@@ -233,13 +233,13 @@ Two listeners, two rules. Identity decides permissions (section 3.3); nothing el
 - D56's harness guard (answering and completing items addressed to `@owner` refused in a harness without
   `AW_AGENT`, amended by D84) is CLI-side. The service does not see the harness and does not re-check it.
 
-### 3.2 TCP: the owner's browser (proposed, decided in 1a)
+### 3.2 TCP: the owner's browser (D59)
 
 The problem (cli.md 9.1, open.md): the UI is where the owner decides, and 127.0.0.1 is reachable by every local
 process, agents included (same Unix user), and by every web page open in the owner's browser (through CSRF and DNS
 rebinding). The TCP listener is owner-only, so it needs a way to tell the owner's browser from the rest.
 
-Proposed design:
+The design:
 
 ```
   owner's terminal              service                              browser
@@ -727,7 +727,7 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
 - Socket: mode 0600 in a 0700 directory; a connection from another uid is refused (where the test can run one).
 - Idempotency: the same key twice is a no-op; the same key with another body is `key_conflict`.
 
-## 9. Open questions and proposed decisions
+## 9. Open questions and decisions
 
 ### 9.1 Open questions
 
@@ -736,7 +736,7 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
   depend on the choice. → 1a design.
 - **UI port** (open.md): fixed in `instance.toml` or picked and registered. The Host and Origin checks need it at
   start either way. → 1a/1c design.
-- **Owner browser authentication**: section 3.2 is proposed. To settle in 1a: whether `aw open` should be guarded more than D56 does, and whether to record the channel on what the owner does
+- **Owner browser authentication**: section 3.2 is decided (D59). To settle in 1a: whether `aw open` should be guarded more than D56 does, and whether to record the channel on what the owner does
   (`data.channel`: `ui` or `cli`), so the owner can tell their own actions from an agent acting as owner.
 - **`from` versus `author`**: cli.md uses `from` in `inbox list` and `author` in `thread show` for the same thing.
   Pick one before the schemas freeze at `/1`. → 1a spec.
@@ -744,7 +744,7 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
   writes the spec.
 - **Memory routes** for the UI (each agent's memory with history, `owner_edit`, architecture section 6). → 1b.
 
-### 9.2 Proposed decisions
+### 9.2 Decisions
 
-D57-D69 are recorded in [decisions.md](decisions.md), under "Proposed: the service API", pending the owner's
-review. They are kept only there, so the two lists cannot drift apart.
+D57-D69 are recorded in [decisions.md](decisions.md), under "The service API" (agreed 2027-01-01). They are
+kept only there, so the two lists cannot drift apart.

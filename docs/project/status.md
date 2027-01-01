@@ -12,12 +12,11 @@ specs and the other files here (principle 7).
 - Slice 0, repo foundation: PR [#1](https://github.com/dafrick/agent-works/pull/1) (change `add-repo-foundation`),
   open. After it merges, archive the change in its own PR.
 - Slice 0.5, project docs: this folder, PR [#2](https://github.com/dafrick/agent-works/pull/2), open, stacked on #1.
-- Decisions ([decisions.md](decisions.md)): D1-D56 and D70-D84 are decided; D57-D69 (the service API) are proposed,
-  pending the owner's review of [api.md](api.md).
+- Decisions ([decisions.md](decisions.md)): D1-D85 are decided.
 
 ## Next
 
-1. The owner reviews [api.md](api.md) and settles D57-D69.
+1. Settle the open questions that can be answered before slice 1 ([open.md](open.md)).
 2. Merge #1, then #2; archive `add-repo-foundation`.
 3. A fresh session implements slice 1 ([roadmap.md](roadmap.md)), starting with change **1a (service, store and
    CLI)**: explore and propose it from [architecture.md](architecture.md), [concepts.md](concepts.md),

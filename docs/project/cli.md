@@ -550,7 +550,7 @@ Why these:
 the project has no `AW_AGENT`, so it would act as the owner. When `aw` sees a harness (`CLAUDECODE`, `CODEX_*`) and
 no `AW_AGENT`, answering a decision or completing a to-do addressed to `@owner`, and `inbox list --of`, fail with
 `forbidden` and the hint "answer in the UI, or set AW_OWNER=1 if this really is you". Everything else works as the
-owner. The UI does not go through `aw`, so this guard does not cover it (section 9.1; proposed: [api.md](api.md)
+owner. The UI does not go through `aw`, so this guard does not cover it (section 9.1; decided: [api.md](api.md)
 3.2, D59).
 
 **Sub-agents (D80, D81).** Sub-agents inherit their parent's environment, so on their own `aw` sees them as the

@@ -134,7 +134,7 @@ No tokens are carried in an agent's context. Identity comes from where `aw` runs
 
 ## 4. The `aw` CLI
 
-One CLI for agents and for the owner (principle 3). **[cli.md](cli.md) is the full specification** (design rules,
+One CLI for agents and for the owner (principle 3); its code layout is in section 13. **[cli.md](cli.md) is the full specification** (design rules,
 discoverability, output modes, every command); the sketch below is the overview it refined.
 
 ```
@@ -451,3 +451,69 @@ How an instance gets its source (D70, D71):
 
 When agent-works builds agent-works, the core source is a separate worktree of this repo pinned to `main`;
 deploying means fast-forwarding it after a merge. The instance never runs from the tree the team is editing.
+
+## 13. Code layout and extension points
+
+How the core package is cut (D77). Module names follow D23; the commands and routes they carry are in
+[cli.md](cli.md) and [api.md](api.md).
+
+```
+  src/agent_works/
+    modules/            one package per function, each a vertical slice
+      inbox/  threads/  posts/  decisions/  todos/  status/  events/
+      schedules/  phase/  metrics/  team/
+        schema.py       its JSON schemas          -> the API and --json contract (api.md 7)
+        store.py        its tables and migrations -> through store/
+        logic.py        its rules: permissions, state changes, consumption
+        routes.py       its /api/v1 routes
+        commands.py     its entries in the command tree (declarative)
+        home.py         its section of the home view
+        events.py       its stream event types
+
+    store/              SQLite connection, migration runner, transactions; no domain logic
+    service/            assembles the modules' routes; socket and TCP transports, owner auth, SSE stream
+    cli/                the thin client
+      tree.py           assembles the modules' commands: parser, help, `aw commands`, skill, checker config
+      identity.py       instance and acting identity from cwd and env; the D56 guard
+      client.py         HTTP over the unix socket
+      render/           text, TOON (toon-format), JSON, from one data object
+      local/            commands that do not go through the service: init, core, service, help, open
+    runner/             the wake loop and session policy
+      adapters/         the harness adapter interface; claude.py
+      memory/           the memory provider interface; files.py
+    watch/              the watcher host
+```
+
+**Vertical modules.** A module owns everything about its function: tables, rules, routes, commands, its part of the
+home view and its stream events. `service/`, `cli/` and the home view only assemble what the modules register, so
+adding or changing a function touches one folder, and a local core patch (section 12) stays small and rebases
+cleanly. Modules talk to each other only through each other's `logic.py` (deciding a decision posts a message in
+its thread through `threads.logic`), never through another module's tables.
+
+**A thin CLI.** Most commands carry no code. A `commands.py` entry names the route it calls, how arguments map to
+the request, and the list or detail shape of the result; the generic client and the renderers do the rest. So the
+command tree, the routes and the schemas cannot disagree, and the contract tests (api.md 8.1) compare one command
+with one route. Only `cli/local/` is hand-written, because those commands work with the service down.
+
+**Three kinds of extension point**, by who changes them:
+
+| Kind | What | How it is swapped or changed |
+|---|---|---|
+| Replaceable interfaces in core | harness adapter, memory provider, owner auth on TCP, store backend (SQLite only for now) | A small Python interface (`typing.Protocol`) with implementations found by name through package entry points (`agent_works.adapters`, `agent_works.memory`, `agent_works.auth`). The instance picks one in `team.toml` (per agent) or `instance.toml`. A third party ships one as its own package, with no fork. (D77) |
+| Instance extensions (starters) | watchers, metrics, the UI, roles, prompts, project-docs layout | Files in the process repo, owned by the instance. They reach core only through `aw` and the API, never by importing it. The extension contract for watchers and metrics is still open ([open.md](open.md)). |
+| Core itself | any module | A local patch on `local/<instance>` (section 12, D37), upstreamed when generally useful. |
+
+```
+  entry points in a package's pyproject.toml:
+    [project.entry-points."agent_works.adapters"]
+    claude = "agent_works.runner.adapters.claude:ClaudeAdapter"
+    [project.entry-points."agent_works.memory"]
+    files  = "agent_works.runner.memory.files:FilesMemory"
+
+  team.toml:   [agents.em]  harness = "claude"   memory = "files"
+```
+
+**Not in v1: instance commands** (D78). The layout would let an instance register its own module, with commands,
+routes and tables, through an `agent_works.modules` entry point. It is left out: something specific to one project
+(an `aw deploy`) is usually better as its own script or tool (principle 6), a local patch covers what truly belongs
+in core, and a plugin interface should not be promised before there is a second user for it.

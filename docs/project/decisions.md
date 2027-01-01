@@ -228,3 +228,10 @@ From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not dec
   does: metrics, the dashboard, runners, the core, and the process itself.
 - **D76. Every write names its recipients in full** (handle and title), so a mistyped handle shows at once;
   detail views use both, compact lists the handle only. ([cli.md](cli.md) 4.15)
+
+- **D77. The core is cut into vertical modules** (one package per function, each with its schemas, tables, rules,
+  routes, commands, home-view section and stream events) that the service and a thin CLI assemble. Harness
+  adapters, memory providers, owner auth and the store backend are interfaces with implementations found by name
+  through package entry points. ([architecture.md](architecture.md) 13)
+- **D78. No instance-specific `aw` commands in v1.** Project-specific actions are scripts or tools of their own
+  (principle 6); what belongs in core is a local patch; a module plugin interface waits for a second user.

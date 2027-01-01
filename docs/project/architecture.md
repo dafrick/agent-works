@@ -29,7 +29,7 @@ Diagrams use plain ASCII on purpose: they render the same in every terminal and 
   +------+-------------------+  +-----+-----------------------+  +------+------------------+
   | NAMED AGENTS             |  | RUNNERS                     |  | WATCHERS                |
   | (Claude Code, Codex, ..) |  | agent-works-runner@<i>-<r>  |  | agent-works-watch@<i>   |
-  |  em, pm, custom ...      |<-+ one per named agent         |  | polls gh, CI, Jira ...  |
+  |  em, om, custom ...      |<-+ one per named agent         |  | polls gh, CI, Jira ...  |
   |   |                      |  | starts / resumes / wakes    |  | -> events for agents    |
   |   +-> sub-agents         |  | harness adapter per tool    |  +-----------+-------------+
   +------+-------------------+  +-----------------------------+              |
@@ -61,7 +61,7 @@ Three places, kept apart on purpose:
       |-- team.md                         team prompt: rules for every named agent
       |-- roles/
       |   |-- em.md                       role prompts, one per named agent
-      |   |-- pm.md
+      |   |-- om.md
       |   +-- <custom>.md
       |-- watchers/
       |   +-- github_issues.py            watcher rules (Python, owned by the instance)
@@ -358,7 +358,7 @@ Later, when someone needs it: Codex (not on the roadmap).
 
 - The service serves the instance's `ui/` folder as static files, plus a JSON API and a server-sent-events stream
   for live updates.
-- The starter UI is plain HTML, CSS and a little JavaScript with no build step, so the Process Manager can change it
+- The starter UI is plain HTML, CSS and a little JavaScript with no build step, so the Operations Manager can change it
   directly (principle 4).
 - Item bodies are rendered from Markdown (D41) with raw HTML off and the output sanitized; external links open in
   a new tab; references (`@agent`, `thread:<id>`, `#<n>`, commit SHAs) become links. The store keeps the raw
@@ -374,7 +374,7 @@ Later, when someone needs it: Codex (not on the roadmap).
   systemd --user
     agent-works@my-app.service                 service
     agent-works-runner@my-app-em.service       runner for em
-    agent-works-runner@my-app-pm.service       runner for pm
+    agent-works-runner@my-app-om.service       runner for om
     agent-works-watch@my-app.service           watchers
     agent-works@other.service                  a second instance: own socket, port, store
     agent-works-runner@other-em.service
@@ -390,7 +390,7 @@ reads the instance's project path from `~/.config/agent-works/instances.toml`.
           |                                    replaces cleanly; backward compatible
           |
           +---- starters/ (new version) ----> offered to the instance as a diff
-                                              against starters.lock; the PM decides
+                                              against starters.lock; the OM decides
                                               what to take, commits in the process repo,
                                               and logs it in process-log/
 ```
@@ -408,7 +408,7 @@ reads the instance's project path from `~/.config/agent-works/instances.toml`.
 
 ## 12. Running a core with local changes
 
-The PM will change the core, not only starters, and not every change can wait for a release. Each instance chooses
+The OM will change the core, not only starters, and not every change can wait for a release. Each instance chooses
 its core source (D37):
 
 ```
@@ -442,7 +442,7 @@ How an instance gets its source (D70, D71):
                                   (an adopted clone is never touched)
 ```
 
-1. **Change**: the PM (through a builder) commits on `local/<instance>` and runs `just check`.
+1. **Change**: the OM (through a builder) commits on `local/<instance>` and runs `just check`.
 2. **Deploy**: `aw core sync && aw service restart`; migrations run, runners reconnect.
 3. **Record**: a process-log entry for the patch: why, expected effect.
 4. **Upstream**: generally useful patches go to agent-works as PRs; after merge they drop out on the next rebase.

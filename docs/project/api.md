@@ -396,7 +396,7 @@ Only these two routes, `read` and `done`, consume items (D55). Nothing else does
   oldest first. An item id in the path shows its thread with `focus` set to that item (**new** field, renders the
   CLI's marked item). `new` (**new** field, renders `[new]`) is true for items unread by the caller. Never
   consumes (D55).
-- `POST /threads` body `{to: ["em", "pm"], body, subject?, important?}`: a new thread with one `message`. The
+- `POST /threads` body `{to: ["em", "om"], body, subject?, important?}`: a new thread with one `message`. The
   subject defaults to the body's first line, cut to 72 characters. Returns 201 `{thread, item, recipients, noop}`.
 - `POST /threads/{id}/items` body `{body, to?, important?}`: a `message` to every other participant unless `to`.
   Returns 201 `{thread, item, recipients, noop}`. The owner replying in a decision thread sends a message, not an
@@ -495,7 +495,7 @@ Errors: `bad_time` (with both readings for a DST gap), `missing_arg` (owner with
 - `GET /team`: `{items: [{handle, title, runner, harness, enabled}]}` from team.toml plus runner state.
 - `POST /team/{agent}/start|stop|restart|wake` body `{reason?, fresh?}` (`fresh` on restart only). The service
   runs `systemctl --user` on the runner unit (start, stop, restart) or signals the runner through the stream
-  (wake). `reason` is required for agents (`missing_arg`); the service then posts an `update` to the owner ("pm
+  (wake). `reason` is required for agents (`missing_arg`); the service then posts an `update` to the owner ("om
   restarted em: role prompt changed"). Returns `{agent, runner, action, noop, update?}`. Starting a running runner
   is a no-op. These need the service up, which is fine: runners need it too.
 - `GET /service`: `{state: "up", since, socket, port, store, core}` as the running service knows it.
@@ -525,7 +525,7 @@ data: {"schema": "aw.stream/1", "version": "0.1.0", "last_id": 8812}
 
 id: 8813
 event: item.created
-data: {"type": "item.created", "id": "i231", "kind": "decision", "thread": "t42", "author": "pm", "to": ["owner"]}
+data: {"type": "item.created", "id": "i231", "kind": "decision", "thread": "t42", "author": "om", "to": ["owner"]}
 
 : hb
 ```
@@ -623,7 +623,7 @@ core move without breaking them:
   update" rather than guessing.
 - The UI starter declares the API range it needs in `ui/aw-ui.json` (**new**): `{"api": ">=1.3,<2"}` (2.5).
   At start the service compares it with what it serves and, if a required major is gone, reports it in
-  `GET /core` and the home view (`ui: needs aw.inbox.list/1, served: 2`), so the PM updates the UI.
+  `GET /core` and the home view (`ui: needs aw.inbox.list/1, served: 2`), so the OM updates the UI.
 - Compatible changes (new fields, routes, event types, error codes) need nothing from the UI. Incompatible ones
   keep the old major for two minor releases (2.5).
 
@@ -662,7 +662,7 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
   for the others.
 - `Last-Event-ID` within the backlog replays exactly the missed events; an old or foreign id gets `reset`.
 - Heartbeats arrive; a restart closes the stream and the client resumes with `reset`.
-- Runner wake: an item for em wakes em's runner and not pm's; a runner that was disconnected reconciles on
+- Runner wake: an item for em wakes em's runner and not om's; a runner that was disconnected reconciles on
   connect and wakes for the item it missed.
 
 ### 8.5 Security

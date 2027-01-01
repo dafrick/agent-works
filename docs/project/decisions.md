@@ -20,16 +20,16 @@ Legend: **ADR** = to become an ADR in the slice named; **spec** = to become requ
   CLI, runner and watchers are core; team, roles, UI and metrics are starters. (principle 1; ADR in 1d)
 - **D4. Every instance is customized**; core vs starters; starters are offered, never auto-applied.
   (principle 1)
-- **D5. Dogfooding** from slice 2; the first team is EM + PM, the only mandatory named agents. (principle 2)
+- **D5. Dogfooding** from slice 2; the first team is EM + OM, the only mandatory named agents. (principle 2)
 - **D6. Harness-agnostic** through one CLI; harness specifics in adapters. MCP may come later. (principle 3)
-- **D7. The whole process can be changed by the PM**, in plain Python. (principle 4)
+- **D7. The whole process can be changed by the OM**, in plain Python. (principle 4)
 - **D8. Self-hosted next to the agents**, one owner per instance, several instances per machine. (principle 8)
 - **D9. Use existing tools before writing integrations**; basic tools of our own are allowed. (principle 6)
 
 ## Modes
 
 - **D10. Modes are starting points, not types**: chosen at setup, deciding the starters; core never branches on
-  mode. An instance starts in project mode and the PM moves it to continuous mode. (spec in 7)
+  mode. An instance starts in project mode and the OM moves it to continuous mode. (spec in 7)
 - **D11. Starters can be added after init** (roles, watchers, metrics, docs layouts), which also makes `aw init`
   modular. (spec in 8)
 - **D12. Phase is independent of mode** and exists in both. (spec in 2)
@@ -100,14 +100,14 @@ fixed at a session's first request; Anthropic advises saving progress to files.
 
 - **D35. Python, distributed with uv.** Users install with `uv tool install agent-works` (an isolated environment,
   `aw` on PATH) and upgrade with `uv tool upgrade`. It is an ordinary PyPI package, so pip and pipx still work. Go,
-  Rust and TypeScript were weighed: Go and Rust put a compiler between the PM and the code; TypeScript would unify UI
+  Rust and TypeScript were weighed: Go and Rust put a compiler between the OM and the code; TypeScript would unify UI
   and server but gives up the language the previous version proved. (ADR in 1a)
 - **D36. SQLite, behind one store module**, one file per instance, the service its only writer. Postgres pays off
   only with several machines or many writers; Dolt (versioned SQL, as Beads uses) adds a heavy dependency for
   history we can model with append-only tables where needed. (ADR in 1a)
 - **D37. Each instance chooses its core source**: a released package, or a local checkout with a branch of local
   commits on top of upstream (`local/<instance>`). The instance runs from its own venv built from that source; the
-  global `aw` hands off to it. The PM changes the core on that branch, deploys with a sync and a service restart,
+  global `aw` hands off to it. The OM changes the core on that branch, deploys with a sync and a service restart,
   records the patch in the process log, and upstreams what is generally useful; `aw core status` shows the drift.
   When agent-works builds agent-works, the instance runs from a separate worktree pinned to `main`, never from the
   tree the team edits. (spec in 1a/1b; see architecture.md section 12)
@@ -193,6 +193,12 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
   checkout; there is no `aw core release` (it reads as cutting a release) and no `revert` (it reads as git's undo
   of commits). From a checkout it removes a clone `aw` owns, refuses while that has unpushed commits unless
   `--force`, and never touches an adopted clone.
+
+- **D75. The two mandatory roles are the Engineering Manager (`em`) and the Operations Manager (`om`).** The
+  Process Manager is renamed because "PM" reads as product or project manager; "Operations" keeps what the role
+  does: metrics, the dashboard, runners, the core, and the process itself.
+- **D76. Every write names its recipients in full** (handle and title), so a mistyped handle shows at once;
+  detail views use both, compact lists the handle only. ([cli.md](cli.md) 4.15)
 
 ## Proposed: the service API (2027-01-01, pending the owner's review)
 

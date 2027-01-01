@@ -4,7 +4,7 @@ This folder describes the project of building agent-works: what it is for, how i
 what is still open, and where the work stands. It is the starting point for anyone, person or agent, who picks up
 the work.
 
-- Mode: **project** (kickoff to first usable version). When the roadmap is done, the team's Process Manager moves
+- Mode: **project** (kickoff to first usable version). When the roadmap is done, the team's Operations Manager moves
   the instance to continuous mode.
 - Current phase: see [status.md](status.md).
 

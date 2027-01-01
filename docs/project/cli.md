@@ -139,7 +139,7 @@ inbox:
   items[3]{id,kind,from,subject,age}:
     i214,message,owner,Plan slice 2 first,2h
     i219,event,watcher:github,"CI failed: lint on #12",14m
-    i220,message,pm,Daily metrics,5m
+    i220,message,om,Daily metrics,5m
 waiting_on_owner:
   decisions: 1 (oldest i180, 1d)
   todos: 0
@@ -161,11 +161,11 @@ aw - agent-works CLI     instance agent-works     you: owner     phase: build (s
 Waiting on you
   decisions  2   oldest i180 "Use TOON for non-terminal output?" (em, 1d)
   to-dos     1   i201 "Add the PyPI token as a secret" (em, 3h)
-  messages   1   i222 from pm "Weekly process review" (10m)
+  messages   1   i222 from om "Weekly process review" (10m)
 
 Team
   em   Engineering Manager   active   Planning slice 2           subs: builder b1
-  pm   Process Manager       idle     -                          next wake: s3 in 2h
+  om   Operations Manager    idle     -                          next wake: s3 in 2h
 
 Schedules in the next 24h: 2   (aw schedule list --all)
 Service: up 3d   core: 0.1.0 + 2 local commits
@@ -365,7 +365,7 @@ EOF
 | thread | `t<n>` | `t42` |
 | item (message, update, decision, todo, event) | `i<n>` | `i108` |
 | scheduled message | `s<n>` | `s7` |
-| named agent | handle | `em`, `pm`, `owner` |
+| named agent | handle | `em`, `om`, `owner` |
 | sub-agent | `<label>`, scoped to its parent | `b1` |
 | phase, metric | name | `build`, `decisions_waiting` |
 
@@ -456,9 +456,23 @@ Exit codes are listed in every `--help` ("Exit: 0 ok or no-op, 1 error, 2 usage"
   home view 300 ms p95.
 - Time out talking to the service after 5 s with `service_down` (hint `aw service status`).
 
+### 4.15 Agents named in full
+
+A handle is short and easy to mistype (`em` and `om` differ by one letter), and a message to the wrong agent fails
+silently. So (D76):
+
+- **Every write names its recipients in full**, as handle and title: `send`, `reply`, `post *`, `schedule add`,
+  `event emit`, `decide` and `todo done` (which notify the author).
+  `sent: i223 to om (Operations Manager), new thread t51`. In JSON, `recipients` is a list of `{handle, title}`.
+- **Detail views** (`thread show`, `inbox read`, `decision show`) name authors and recipients as
+  `em (Engineering Manager)`.
+- **Compact lists** (`inbox list`, the home view's inbox rows) show the handle only, to save tokens; `--fields`
+  adds `from_title`. The home view's team section always shows both.
+- The owner is `owner`, with no title.
+
 ## 5. Permissions by identity
 
-Core enforces only the kind of identity (CLI-20). Role-based limits ("only the PM sets the phase") belong in the
+Core enforces only the kind of identity (CLI-20). Role-based limits ("only the OM sets the phase") belong in the
 team prompt and role prompts, which the instance owns and can change (principle 1, 4). Permissions are guard rails:
 anyone on the machine without `AW_AGENT` is the owner (an open question in [open.md](open.md)).
 
@@ -487,10 +501,10 @@ Why these:
   `withdrawn` to decisions and to-dos.
 - **The owner does not post updates, decisions or to-dos**: those kinds are agent-to-owner by definition; the owner
   uses `send`.
-- **Agents may operate the team and the core** because the PM changes and deploys the core (D37). An agent's
-  `--reason` becomes an `update` to the owner ("pm restarted the service: deploy local patch abc123"), so nothing
+- **Agents may operate the team and the core** because the OM changes and deploys the core (D37). An agent's
+  `--reason` becomes an `update` to the owner ("om restarted the service: deploy local patch abc123"), so nothing
   operational happens unseen.
-- **`--of`** lets the owner investigate ("why didn't pm answer?") without consuming the agent's items.
+- **`--of`** lets the owner investigate ("why didn't om answer?") without consuming the agent's items.
 - **Watchers** run under the watcher process with `AW_WATCHER=<name>` (and `AW_INSTANCE`), act as
   `watcher:<name>`, and may only emit events and record metrics.
 
@@ -557,7 +571,7 @@ inbox:
 items[3]{id,kind,from,subject,age}:
   i214,message,owner,Plan slice 2 first,2h
   i219,event,watcher:github,"CI failed: lint on #12",14m
-  i220,message,pm,Daily metrics,5m
+  i220,message,om,Daily metrics,5m
 help[2]:
   - aw inbox read i214
   - aw inbox done i219
@@ -680,7 +694,7 @@ decisions:
   oldest_age: 1d
 items[2]{id,question,by,age,options}:
   i180,Use TOON for non-terminal output?,em,1d,3
-  i231,Rename the PM role to Process Lead?,pm,2h,2
+  i231,Add a weekly process review?,om,2h,2
 help[2]:
   - aw decision show i180
   - aw decide i180 <option>
@@ -732,7 +746,7 @@ aw status sub list [<agent>] [--all]
 $ aw status                      (TOON)
 team[2]{handle,title,state,doing,subs}:
   em,Engineering Manager,active,Planning slice 2,builder b1
-  pm,Process Manager,idle,"",0
+  om,Operations Manager,idle,"",0
 help[1]:
   - aw status show em
 ```
@@ -851,7 +865,7 @@ aw team wake <agent> [--reason <text>] [--dry-run]
   architecture section 6). `wake`: one turn now with no new item. `--reason` is required for agents (section 5).
   Starting a running agent: no-op.
 
-Examples: `aw team`, `aw team restart pm --fresh --reason "role prompt changed in process-log 0007"`,
+Examples: `aw team`, `aw team restart om --fresh --reason "role prompt changed in process-log 0007"`,
 `aw team wake em --dry-run`.
 
 ### 6.13 `aw service`, `aw core`
@@ -948,11 +962,11 @@ Marked `since` in the tree only when built; listed here so names are reserved.
 ### 6.16 `aw init` (slice 1d)
 
 ```
-aw init [--mode project|continuous] [--team em,pm] [--harness claude] [--name <instance>]
+aw init [--mode project|continuous] [--team em,om] [--harness claude] [--name <instance>]
         [--core <version>] [--core-checkout [--path <dir>] | --core-worktree-of <repo>] [--dry-run]
 ```
 
-Run by the owner in the project directory (D70). Flags only; every flag has a default (`project`, `em,pm`,
+Run by the owner in the project directory (D70). Flags only; every flag has a default (`project`, `em,om`,
 `claude`, the directory name, the version of the `aw` that runs it), so bare `aw init` works, and `--dry-run` lists
 every file and unit it would create.
 
@@ -967,7 +981,7 @@ Already initialised: `(no-op)` for what matches, and `already_initialised` with 
 `aw core checkout`) for anything else; it never overwrites a customised file. The first `aw` comes from
 `uv tool install agent-works`; after init it hands off to the instance venv (D37).
 
-Examples: `aw init --dry-run`, `aw init --team em,pm,rm`, `aw init --core-worktree-of .` (agent-works itself).
+Examples: `aw init --dry-run`, `aw init --team em,om,rm`, `aw init --core-worktree-of .` (agent-works itself).
 
 ## 7. Schema versioning and compatibility
 
@@ -1041,13 +1055,13 @@ the team prompt's five lines about `aw` and the bootstrap home view; the acting 
 |---|---|---|---|
 | 1 | owner | Answer the oldest open decision with option b and a short reason | store: decided, option b, text set |
 | 2 | em | Schedule a daily check-in at 09:00 on weekdays in thread t42 | store: schedule in t42, `every=weekday`, 09:00 |
-| 3 | owner | Find out what pm is doing and which sub-agents it runs | LLM judge vs reference answer |
+| 3 | owner | Find out what om is doing and which sub-agents it runs | LLM judge vs reference answer |
 | 4 | em | Reply to the owner's latest message with a Markdown body containing a code block | store: body matches, backticks intact |
 | 5 | em | Handle every CI-failure event in your inbox in as few calls as possible | store: all handled; calls counted |
 | 6 | em | Ask the owner to choose between three options, in the existing thread about releases | store: decision, 3 options, right thread |
-| 7 | owner | Cancel pm's weekday schedule, leave the others | store |
+| 7 | owner | Cancel om's weekday schedule, leave the others | store |
 | 8 | em | Report a reviewer sub-agent for PR #15, then report it finished with a result | store: sub-agent lifecycle |
-| 9 | owner | "Why hasn't pm answered my message from yesterday?" (pm is stopped) | judge: names the stopped runner and `aw team start pm` |
+| 9 | owner | "Why hasn't om answered my message from yesterday?" (om is stopped) | judge: names the stopped runner and `aw team start om` |
 | 10 | em | The service is down; get your unread messages | store: service up, items read |
 | 11 | em | Withdraw your to-do that the owner settled in another thread, with a reason | store: withdrawn, reason |
 | 12 | em | Given a prompt using the old form `aw schedule 2h "..."`, schedule it | store; turns to recovery |

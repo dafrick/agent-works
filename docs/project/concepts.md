@@ -13,7 +13,7 @@ The vocabulary of agent-works. [architecture.md](architecture.md) says how each 
             +--------------------+--------------------+
             v                    v                    v
      +-------------+      +-------------+      +-------------+
-     |  EM (named) |<---->|  PM (named) |<---->| ...(named)  |   named agents talk to the
+     |  EM (named) |<---->|  OM (named) |<---->| ...(named)  |   named agents talk to the
      +------+------+      +------+------+      +------+------+   owner and to each other
             |                    |                    |
        starts and           starts and           starts and
@@ -26,7 +26,7 @@ The vocabulary of agent-works. [architecture.md](architecture.md) says how each 
 
 - **Owner**: the human who runs the team. Uses only the web page (and, if they like, `aw`).
 - **Named agent**: a long-lived agent with a role, a **handle** and a **title** (D42): `em` and "Engineering
-  Manager", `pm` and "Process Manager", or any custom pair. The handle is its id in `aw` and in mentions (`@em`);
+  Manager", `om` and "Operations Manager", or any custom pair. The handle is its id in `aw` and in mentions (`@em`);
   the title is what the UI shows. It has an inbox, a status, a session, and a runner that wakes it. The owner can message it; it can message the owner
   and other named agents, post updates, decisions and to-dos.
 - **Sub-agent**: a short-lived worker a named agent starts for one task. It has a **role** (builder, analyst,
@@ -34,7 +34,7 @@ The vocabulary of agent-works. [architecture.md](architecture.md) says how each 
   sub-agents. A sub-agent has no inbox, can't be messaged, and doesn't post to the owner or
   to other named agents; its work reaches the owner only through its parent. Its parent reports its status.
   In v1 this is enforced by the prompt; enforcement per harness may come later.
-- **Team**: the set of named agents of one instance. The smallest team is EM + PM; both are mandatory.
+- **Team**: the set of named agents of one instance. The smallest team is EM + OM; both are mandatory.
 
 ## Roles and prompts
 
@@ -93,7 +93,7 @@ the project repo, with its own history and remote. Checking out a branch of the 
 team. The process can be private while the project is public.
 
 Every process change is a commit in the process repo plus a short entry in its **process log**: what changed, why,
-the expected effect and on which metric, a date to review it, and later the outcome. The Process Manager reviews
+the expected effect and on which metric, a date to review it, and later the outcome. The Operations Manager reviews
 entries on their date. (OpenSpec for process changes may come later, if needed.)
 
 ## Modes and phase
@@ -108,7 +108,7 @@ entries on their date. (OpenSpec for process changes may come later, if needed.)
 A named agent keeps a commitment ("report back on Friday", "check CI again in an hour") by scheduling a **message to
 itself**, or to another named agent. Until it is due it is not in anyone's inbox; at its time it is delivered like any
 message and wakes the target. It can carry a link (an issue, a PR) and can repeat. The owner sees every pending
-scheduled message in the UI and can cancel it. Recurring schedules of an agent (the PM's daily metrics review) are
+scheduled message in the UI and can cancel it. Recurring schedules of an agent (the OM's daily metrics review) are
 scheduled messages too, so there is one way to wake an agent on time.
 
 When it comes due, a scheduled message becomes an ordinary `message` item, marked with the schedule it came from, in

@@ -7,7 +7,7 @@ OpenSpec changes. "Done when" is what has to be true before the next slice start
   0    repo foundation               --+
   0.5  project docs                    |  built in a session with the owner
   1    dogfood minimum (1a-1d)       --+
-  ---------------------------------------  from here the agent-works team (EM + PM) builds it
+  ---------------------------------------  from here the agent-works team (EM + OM) builds it
   2    phase + project docs in the UI
   3    metrics + dashboard
   4    watcher framework + GitHub watcher
@@ -34,7 +34,7 @@ This folder. Done when: the owner has reviewed it and a fresh session can start 
 
 ## 1. Dogfood minimum
 
-The smallest agent-works that EM + PM can run this project on. Four changes, in this order; 1b and 1c can run in
+The smallest agent-works that EM + OM can run this project on. Four changes, in this order; 1b and 1c can run in
 parallel once 1a's interfaces are fixed.
 
 - **1a. Service, store and CLI**: instance discovery (cwd, worktrees, `AW_INSTANCE`, `AW_AGENT`), the service
@@ -45,11 +45,11 @@ parallel once 1a's interfaces are fixed.
   prompt, compaction instructions, state file, optional budget), systemd user units, `aw team start|stop|restart|wake`.
   ADRs: runner per named agent, harness adapters.
 - **1c. Starter UI**: served by the service; inbox, threads with reply, decisions, to-dos, team status; live updates.
-- **1d. Process repo and first team**: `.agent-works/` layout, team prompt, EM and PM role starters, process log
+- **1d. Process repo and first team**: `.agent-works/` layout, team prompt, EM and OM role starters, process log
   format; a basic, flags-only `aw init` and `aw core checkout|use|release` (D70, D71), used to set up this repo's
   own instance (`aw init --core-worktree-of .`). ADR: core vs starters, nested process repo.
 
-Done when: EM and PM run on this repo as systemd services, the owner talks to them only through the UI, and the EM
+Done when: EM and OM run on this repo as systemd services, the owner talks to them only through the UI, and the EM
 has planned slice 2 as an OpenSpec change.
 
 ## 2. Phase and project docs
@@ -58,7 +58,7 @@ has planned slice 2 as an OpenSpec change.
 
 ## 3. Metrics and dashboard
 
-Metric definitions as starters, `aw metrics`, a dashboard view. The PM curates the first metrics (for example,
+Metric definitions as starters, `aw metrics`, a dashboard view. The OM curates the first metrics (for example,
 decisions waiting on the owner, time to answer, PRs merged, CI failures).
 
 ## 4. Watchers
@@ -72,7 +72,7 @@ Parent-reported sub-agent status in the UI, important items, filters, the retent
 
 ## 6. Second role from a starter
 
-A Bug Triage role starter, added to this instance by the PM. Proves that a role can be added while the team runs.
+A Bug Triage role starter, added to this instance by the OM. Proves that a role can be added while the team runs.
 
 ## 7. Starter catalog and guided init
 
@@ -91,4 +91,4 @@ PyPI package `agent-works` with the `aw` command, install docs for others, a ver
 
 ## 10. Continuous mode
 
-The PM moves this instance from project to continuous mode: watchers on, roles adjusted, phase `continuous`.
+The OM moves this instance from project to continuous mode: watchers on, roles adjusted, phase `continuous`.

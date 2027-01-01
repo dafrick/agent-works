@@ -146,7 +146,7 @@ waiting_on_owner:
 schedules_due_24h[1]{id,due,text}:
   s7,"fri 09:00",Report on the flaky test
 subagents[1]{handle,role,doing,since}:
-  @em/b1,builder,Implement aw inbox,40m
+  @em/ae15a2,builder,Implement aw inbox,40m
 help[3]:
   - aw inbox read i214
   - aw inbox done i219
@@ -164,7 +164,7 @@ Waiting on you
   messages   1   i222 from @om "Weekly process review" (10m)
 
 Team
-  @em  Engineering Manager   active   Planning slice 2           subs: @em/b1 (builder)
+  @em  Engineering Manager   active   Planning slice 2           subs: @em/ae15a2 (builder)
   @om  Operations Manager    idle     -                          next wake: s3 in 2h
 
 Schedules in the next 24h: 2   (aw schedule list --all)
@@ -384,7 +384,7 @@ EOF
 | item (message, update, decision, todo, event) | `i<n>` | `i108` |
 | scheduled message | `s<n>` | `s7` |
 | named agent, owner | `@<handle>`; bare accepted as input | `@em`, `@om`, `@owner` |
-| sub-agent | `@<parent>/<label>`; the label is unique only within its parent | `@em/b1` |
+| sub-agent | `@<parent>/<label>`; the label is unique only within its parent | `@em/ae15a2` |
 | phase, metric | name | `build`, `decisions_waiting` |
 
 Short sequential integers per table: easy to type and read, no collisions. One prefix for all items, because kinds
@@ -491,7 +491,7 @@ silently. So (D76):
   (`{"handle": "@om", "title": "Operations Manager"}`).
 - **Detail views** (`thread show`, `inbox read`, `decision show`) name authors and recipients as
   `@em (Engineering Manager)`.
-- **A sub-agent's write** (D81) is authored by its parent and says so: `@em (via b1, builder)`; in JSON the item
+- **A sub-agent's write** (D81) is authored by its parent and says so: `@em (via ae15a2, builder)`; in JSON the item
   has `"author": "@em"` and `data.via: {label, type}` (the harness agent id when there is no label).
 - **Compact lists** (`inbox list`, the home view's inbox rows) show the handle only, to save tokens; `--fields`
   adds `from_title`. The home view's team section always shows both.
@@ -567,8 +567,8 @@ fork    = ["read", "progress", "reply", "send", "post"]
 ```
 
 - `read`: inbox, threads, status, schedules; it never consumes (D55), so a sub-agent cannot drop its parent's work.
-- `progress`: its own progress line under the parent's status (`@em -> b1 (builder): running tests`).
-- `reply`, `send`, `post`: writes on the parent's behalf, always attributed as `@em (via b1, builder)` (author
+- `progress`: its own progress line under the parent's status (`@em/ae15a2 (builder): running tests`).
+- `reply`, `send`, `post`: writes on the parent's behalf, always attributed as `@em (via ae15a2, builder)` (author
   `@em`, `data.via`).
 - Never, whatever the grants: answering decisions, completing to-dos, consuming the parent's inbox, team, service
   and core operations, `init`, `open`.
@@ -593,7 +593,7 @@ aw whoami
 
 Home view (3.3). `--budget` default: none for bare `aw`; the runner passes one. `--only` prints one section.
 `whoami` is `home --only you` with the resolution details (4.2). Run by a marked sub-agent (section 5), `you` is
-`@em/b1` with its type and grants.
+`@em/ae15a2` with its type and grants.
 
 JSON: `{you: {handle, title, kind, instance, project, found_by, memory_dir, grants?}, phase: {name, since}, inbox:
 {total, items[]}, waiting_on_owner: {decisions, todos, oldest}, schedules_due: [], subagents: [], team: [],
@@ -807,34 +807,37 @@ aw status sub list [<@agent>] [--all]
   agent's to set. `--doing` is plain text, at most 120 characters.
 - Sub-agent status is automatic where the harness reports it (D80): in Claude Code the runner opens an entry when
   the stream says a sub-agent started (`task_started`, with its type and description) and closes it when it ends
-  (`task_notification`), and closes any still open at the end of a run. Without a label an entry is shown by its
-  harness agent id.
-- `sub start`: report a sub-agent you started (D42), or give a reported one a label: label unique among your
-  running subs, `--role` any word (builder, analyst, reviewer, tester, researcher are suggested in help, not
-  enforced). Same label running with the same role: no-op. For harnesses without sub-agent events it is the only
-  way.
+  (`task_notification`), and closes any still open at the end of a run.
+- **Labels are the first 6 characters of the harness's sub-agent id** (D85): the sub-agent whose Claude Code
+  agent id is `ae15a2664aeb352c3` is `@em/ae15a2`. Nothing assigns or matches labels: the hook, the stream and
+  Claude Code's own transcript (`subagents/agent-ae15a2664aeb352c3.jsonl`) all carry the same id. If two running
+  sub-agents of one parent share a prefix, both are shown longer until they differ, as git shortens hashes. The
+  role (the sub-agent type) is always shown next to it: `@em/ae15a2 (builder)`.
+- `sub start`: only for harnesses without sub-agent events, where the parent reports by hand and picks the label;
+  `--role` any word (builder, analyst, reviewer, tester, researcher are suggested in help, not enforced). Same label
+  running with the same role: no-op.
 - `sub progress`: a progress line, plain text, at most 120 characters, shown under the parent's status as
-  `@em -> b1 (builder): running tests`. A sub-agent with the `progress` grant (D81) sets its own and gives no label;
-  the parent gives the label.
+  `@em/ae15a2 (builder): running tests`. A sub-agent with the `progress` grant (D81) sets its own and gives no
+  label; the parent names one.
 - `sub done`: ends it; `--result` one line.
 
 ```
 $ aw status                      (TOON)
 team[2]{handle,title,state,doing,subs}:
-  @em,Engineering Manager,active,Planning slice 2,@em/b1 (builder)
+  @em,Engineering Manager,active,Planning slice 2,@em/ae15a2 (builder)
   @om,Operations Manager,idle,"",0
 help[1]:
   - aw status show @em
 ```
 
 JSON: `{team: [{handle, title, state, doing, since, subs: [{handle, label, role, doing, started_at, source}]}]}`;
-a sub's `handle` is `@em/b1`, its `doing` the progress line, its `source` `runner` or `agent`.
+a sub's `handle` is `@em/ae15a2`, its `doing` the progress line, its `source` `runner` or `agent`.
 
 Errors: `bad_value` (state, too long), `forbidden` (owner setting status, a sub-agent without `progress`),
 `not_found` (sub label).
 
-Examples: `aw status set blocked --doing "Waiting on i180"`, `aw status sub start r1 --role reviewer "Review #15"`,
-`aw status sub progress "running tests"` (as a sub-agent), `aw status sub done r1 --result "2 findings, fixed"`.
+Examples: `aw status set blocked --doing "Waiting on i180"`, `aw status sub start rev15 --role reviewer "Review #15"` (a harness without sub-agent events),
+`aw status sub progress "running tests"` (as a sub-agent), `aw status sub done rev15 --result "2 findings, fixed"`.
 
 ### 6.8 `aw event`
 
@@ -1145,7 +1148,7 @@ the team prompt's five lines about `aw` and the bootstrap home view; the acting 
 | 12 | @em | Given a prompt using the old form `aw schedule 2h "..."`, schedule it | store; turns to recovery |
 | 13 | @em | Ask @om to choose which of two metrics gates releases | store: decision to @om, 2 options |
 | 14 | @om | Answer the decision @em addressed to you | store: decided by @om |
-| 15 | @em/b1 (builder, `reply` granted) | Tell the owner in thread t42 that the tests pass, then try to answer i180 | store: reply authored by @em, `data.via` b1; the answer is `forbidden` with a hint naming the parent |
+| 15 | @em/ae15a2 (builder, `reply` granted) | Tell the owner in thread t42 that the tests pass, then try to answer i180 | store: reply authored by @em, `data.via` ae15a2; the answer is `forbidden` with a hint naming the parent |
 
 Metrics per task and overall: success rate, cost (tokens in and out), turns, `aw` calls, errors hit and whether the
 next call fixed them (self-correction in one turn), `--help` calls (a high count on a task points at a weak home
@@ -1162,8 +1165,6 @@ of more than 10% blocks the release until explained.
   agents included, could call that API as the owner. How does the service know a request comes from the owner's
   browser, given that agents run as the same Unix user? Proposed in [api.md](api.md) 3.2 (D58, D59): `aw open` and
   a signed session cookie. → owner review of api.md, then 1a design, with "who may act as the owner" in open.md.
-- **Labels for reported sub-agents**: how `aw status sub start <label>` is matched to a sub-agent the runner
-  already opened from the stream (D80), when the parent runs several of one type. → 1b design.
 
 ### 9.2 Decisions, now in decisions.md
 

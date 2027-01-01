@@ -259,15 +259,15 @@ From [research/subagent-identity.md](research/subagent-identity.md) and the revi
   `team.toml` (`[agents.em.subagents]`, for example `default = ["read", "progress"]`, `builder = ["read",
   "progress", "reply"]`, `fork = ["read", "progress", "reply", "send", "post"]`), never carried in context. `read`:
   inbox, threads, status, schedules, never consuming (D55). `progress`: its own progress line under the parent's
-  status ("@em -> b1 (builder): running tests"). `reply`, `send`, `post`: writes on the parent's behalf, always
-  attributed as "@em (via b1, builder)" (author `@em`, `data.via` with label or agent id and type). Never for a
+  status ("@em/ae15a2 (builder): running tests"). `reply`, `send`, `post`: writes on the parent's behalf, always
+  attributed as "@em (via ae15a2, builder)" (author `@em`, `data.via` with label or agent id and type). Never for a
   sub-agent: answering decisions, completing to-dos, consuming the parent's inbox, team, service and core
   operations, `init`, `open`. `post` reaches the owner, so it is in no default except `fork`; the owner decides per
   instance (a caveat to principle 5), and the Operations Manager tunes grants (principle 4). Without a hook the
   sub-agent looks like its parent and the rule is prompt-enforced. The goal is to empower delegation.
 - **D82. Handles are written `@em`** everywhere a person or agent reads or writes one: CLI output in all three
   modes (JSON values included: `"author": "@em"`), help, examples, docs, bodies (mentions, D41) and the UI. The
-  owner is `@owner`; a sub-agent is `@em/b1` (labels are unique only within the parent). The bare form `em` is
+  owner is `@owner`; a sub-agent is `@em/ae15a2` (labels are unique only within the parent). The bare form `em` is
   always accepted as input (CLI arguments, API request fields), but docs and examples use `@em`. Names in config or
   the system stay bare: env vars (`AW_AGENT=em`), the `AW-Agent` header value, `team.toml` keys (`[agents.em]`),
   file and unit names (`roles/em.md`, `agent-works-runner@<i>-em`). Writes and detail views show the title next to
@@ -287,3 +287,7 @@ From [research/subagent-identity.md](research/subagent-identity.md) and the revi
   sub-agents per D81. D56's guard now protects answering and completing items addressed to `@owner`. The owner's
   queues show what is addressed to `@owner`; `aw decision list` and `aw todo list` show the open ones addressed to
   you (`--by` for authored).
+- **D85. A sub-agent's label is the first 6 characters of its harness id**: `@em/ae15a2`, the same id the hook, the
+  stream and the harness's transcript carry, so nothing assigns or matches labels. Prefixes that clash within one
+  parent are lengthened until they differ; the role is always shown beside it. `aw status sub start` stays only for
+  harnesses without sub-agent events, where the parent picks the label.

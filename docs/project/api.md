@@ -66,7 +66,7 @@ Out of scope:
 - Every top-level JSON response object MUST carry `"schema": "aw.<path>/<major>"`, the same id as the CLI command it
   backs (`aw.inbox.list/1`).
 - Times are ISO 8601 with offset (`2027-01-01T09:00:00+01:00`). Ages are never in JSON; clients derive them.
-- Ids are strings with their prefix: `t42`, `i108`, `s7`. Handles are written `@em`, `@owner`, and `@em/b1` for a
+- Ids are strings with their prefix: `t42`, `i108`, `s7`. Handles are written `@em`, `@owner`, and `@em/ae15a2` for a
   sub-agent, in every response (D82); path, query and body parameters also accept the bare form (`em`). Sources
   such as `watcher:github` are not handles and stay as they are. The `AW-Agent` header value is bare (3.1). Path
   and body parameters also accept a bare number where the kind is fixed and `thread:42` (D45). A wrong prefix is
@@ -421,7 +421,7 @@ Only these two routes, `read` and `done`, consume items (D55). Nothing else does
   `not_found`, `body_too_large`, `bad_value` (newline in subject), `forbidden` (owner sending to `@owner`, watcher
   sending, a sub-agent without `send` or `reply`).
 - A sub-agent's message (S) has `author: "@em"` and `data.via: {label, type}`; the CLI renders it as
-  `@em (via b1, builder)` (D81).
+  `@em (via ae15a2, builder)` (D81).
 
 ### 4.5 Posts
 
@@ -470,7 +470,7 @@ decision addressed to someone else, withdrawing another's, a sub-agent).
 
 - `GET /status` and `GET /status/{agent}`: `{team: [{handle, title, state, doing, since, subs: [{handle, label,
   role, doing, started_at, source}]}]}`; one agent adds `next_wake` (the next schedule targeting it). A sub's
-  `handle` is `@em/b1`, `doing` its progress line, `source` `runner` or `agent`.
+  `handle` is `@em/ae15a2`, `doing` its progress line, `source` `runner` or `agent`.
 - `PUT /status` body `{state: "active"|"idle"|"blocked", doing?}`: the caller's own status; `doing` at most 120
   characters. The runner uses the same route as its agent around turns. Returns `{handle, state, doing, since,
   noop}`. The owner gets `forbidden`.

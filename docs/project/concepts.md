@@ -34,10 +34,10 @@ The vocabulary of agent-works. [architecture.md](architecture.md) says how each 
   named agent (D84).
 - **Sub-agent**: a short-lived worker a named agent starts for one task. It has a **role** or type (builder,
   analyst, reviewer, tester, researcher, or any other; the list is a suggestion) and a label, unique within its
-  parent: `@em/b1`. Prefer the harness's built-in sub-agents. A sub-agent has no inbox and can't be messaged; its
+  parent: `@em/ae15a2`. Prefer the harness's built-in sub-agents. A sub-agent has no inbox and can't be messaged; its
   work reaches others through its parent. What it may do comes from its type, set per instance in `team.toml`
   (D81): by default it reads and reports its own progress; a type may be granted replying, sending or posting, and
-  then writes on its parent's behalf, always shown as "@em (via b1, builder)". It never answers decisions,
+  then writes on its parent's behalf, always shown as "@em (via ae15a2, builder)". It never answers decisions,
   completes to-dos or consumes its parent's inbox. Its status comes from the harness where it reports sub-agents,
   otherwise from its parent. Claude Code enforces this through a hook (D80); other harnesses through the prompt.
 - **Team**: the set of named agents of one instance. The smallest team is EM + OM; both are mandatory.

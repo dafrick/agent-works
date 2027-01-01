@@ -140,7 +140,7 @@ request id, returned as `detail.request_id`.
 | `forbidden` | 403 | identity may not do this (section 3.3), or identity headers on TCP |
 | `already_decided` | 409 | different answer to a decided decision |
 | `body_too_large` | 413 | body over the limit |
-| `schema_unsupported` | 406 | `schema_version` not served; `valid` lists the served majors |
+| `schema_unsupported` | 406 | API major not served (`/api/vN`); `valid` lists the served majors |
 | `core_mismatch` | 412 | client version incompatible (2.6) |
 | `internal` | 500 | a bug |
 | `unauthenticated` (new) | 401 | TCP: no valid owner session cookie; hint `aw open` |
@@ -152,16 +152,37 @@ A new code is a compatible change (cli.md 7). The CLI maps each code to its exit
 exit 2, the rest 1; the new codes exit 1) and prints the same object. The error code table in the service is
 the only one; the CLI imports it.
 
-### 2.5 Versioning
+### 2.5 Versioning (semver)
 
-- The path major (`/api/v1`) changes only if the transport conventions of this section change incompatibly
-  (error envelope, pagination, identity headers). New routes, parameters and error codes are compatible.
-- Each response schema has its own major and follows cli.md section 7: new fields and new open-enum values are
-  compatible; removing, renaming or retyping a field, or a closed enum gaining a value, is a major bump.
-- After a bump the previous major MUST stay available for at least two minor releases through
-  `?schema_version=<n>` (the CLI's `--schema-version`); an unknown one is `schema_unsupported`.
-- `GET /api/v1/meta` (**new**, schema `aw.meta/1`) says what is served: `{version, api: "v1", min_client,
-  schemas: {"aw.inbox.list": [1], ...}, instance, port, project: {repo_url}}`. The UI reads it at start (section 7.3).
+The API has one version, `MAJOR.MINOR.PATCH` under [Semantic Versioning 2.0.0](https://semver.org) (D69). It is
+separate from the core package's version: a core release that does not touch the contract leaves it as is.
+
+| Part | Bumped when | Examples |
+|---|---|---|
+| MAJOR | any incompatible change to the contract | removing or renaming a route, field or parameter; changing a type or meaning; a closed enum gaining a value; changing the error envelope, pagination or identity headers |
+| MINOR | compatible additions | a new route, field, optional parameter, error code, stream event type, or value of an open enum |
+| PATCH | fixes that keep the documented contract | a route that did not match its schema now does; clearer `message` or `hint` text |
+
+- **The major is in the path and the schema ids.** `/api/v1` serves API 1.x.y; every schema id carries the same
+  major (`aw.inbox.list/1`). Schemas do not have majors of their own: an incompatible change to one of them is an
+  API major bump. One number is easier for a person, an agent and a customised UI to reason about than fifty.
+- **Where the version is visible:** the `AW-API-Version: 1.4.0` header on every response, `api_version` in
+  `GET /api/v1/meta`, and `info.version` in `/api/v1/openapi.json`.
+- **Old majors stay.** After a major bump the service MUST serve the previous major (`/api/v1` beside `/api/v2`)
+  for at least two minor core releases, with `Deprecation` and `Sunset` headers on the old one. A removed major
+  answers 410 with `schema_unsupported` and the hint to update the UI or the CLI.
+- **Clients declare a range.** The UI starter states `"api": ">=1.3,<2"` in `ui/aw-ui.json`, reads `/meta` at
+  start and shows "this UI needs API >=1.3; the service serves 1.2.0" in place of breaking. The CLI ships with the
+  core and is checked by the handshake (2.6).
+- **One source.** The version is one constant in the code, next to the route table; the OpenAPI document and
+  `/meta` read it. Every change to it gets an entry in `docs/api-changelog.md` (added, changed, deprecated,
+  removed, fixed).
+- **Checked, not trusted.** CI generates the OpenAPI document and compares it with the one from the last release
+  tag. A breaking difference without a major bump, or any contract difference without at least a minor bump, fails
+  `just check` (a tool such as `oasdiff`; the choice is for 1a). Contract tests (section 8) catch what the
+  document cannot.
+- `GET /api/v1/meta` (**new**, schema `aw.meta/1`) says what is served: `{api_version, majors: [1], core_version,
+  min_client, instance, port, project: {repo_url}}`. The UI reads it at start (section 7.3).
 
 ### 2.6 CLI version handshake
 
@@ -599,7 +620,7 @@ core move without breaking them:
 
 - The UI starter SHOULD check every response's `schema` and handle unknown majors by showing "this view needs a UI
   update" rather than guessing.
-- The UI starter declares what it needs in `ui/aw-ui.json` (**new**): `{"requires": {"aw.inbox.list": 1, ...}}`.
+- The UI starter declares the API range it needs in `ui/aw-ui.json` (**new**): `{"api": ">=1.3,<2"}` (2.5).
   At start the service compares it with what it serves and, if a required major is gone, reports it in
   `GET /core` and the home view (`ui: needs aw.inbox.list/1, served: 2`), so the PM updates the UI.
 - Compatible changes (new fields, routes, event types, error codes) need nothing from the UI. Incompatible ones
@@ -696,5 +717,8 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
   the inbox on connect and every 5 minutes; no long-poll route.
 - **D66. The service parses schedule times**, so the CLI and the UI share one parser and one clock.
 - **D67. JSON Schemas in `agent_works/schemas/` and one route table are the source of the OpenAPI document** at
-  `/api/v1/openapi.json`; the UI starter declares the schema majors it needs.
+  `/api/v1/openapi.json`; the UI starter declares the API range it needs.
+- **D69. The API is versioned with semver**, separate from the core's version: the major is in the path and every
+  schema id, minor for compatible additions, patch for fixes; shown in `AW-API-Version`, `/meta` and OpenAPI; the
+  previous major is served for two minor core releases; CI fails a contract change without the matching bump.
 - **D68. Service start/stop/restart and core sync stay CLI-only**; team runner operations go through the API.

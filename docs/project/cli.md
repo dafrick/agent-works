@@ -440,7 +440,7 @@ never half-applied.
 | `forbidden` | 1 | identity may not run this (section 5) | who can, and what to do instead |
 | `already_decided` | 1 | different answer to a decided decision | `aw reply i180 -` |
 | `body_too_large` | 1 | body over the limit | put it in a file or PR and link it |
-| `schema_unsupported` | 1 | `--schema-version` not served | the served versions |
+| `schema_unsupported` | 1 | `--api-version` major not served | the served majors |
 | `core_mismatch` | 1 | CLI and service versions incompatible | `aw core sync && aw service restart` |
 | `internal` | 1 | a bug | `aw ... --debug`, then file an issue |
 
@@ -922,15 +922,15 @@ Marked `since` in the tree only when built; listed here so names are reserved.
 
 ## 7. Schema versioning and compatibility
 
-- Each command's JSON has `schema: "aw.<path>/<major>"`, for example `aw.inbox.list/1`. JSON Schema files ship in
-  the package (`agent_works/schemas/`) and are referenced from the tree; tests validate every `--json` output
-  against them.
+- Each command's JSON has `schema: "aw.<path>/<major>"`, for example `aw.inbox.list/1`, where the major is the
+  service API's semver major ([api.md](api.md) 2.5, D69). JSON Schema files ship in the package
+  (`agent_works/schemas/`) and are referenced from the tree; tests validate every `--json` output against them.
 - **Compatible** (no bump): new fields, new commands, new flags, new error codes, new values of fields documented as
   open (`kind`, `role`, `state` are closed; `source`, `type` are open).
-- **Incompatible** (major bump): removing or renaming a field, changing its type or meaning, a closed enum gaining a
-  value.
-- After a bump the previous major stays available with `--schema-version <n>` for at least two minor releases;
-  unknown versions are `schema_unsupported`.
+- **Incompatible** (an API major bump): removing or renaming a field, changing its type or meaning, a closed enum
+  gaining a value.
+- After a major bump the previous major stays available with `--api-version <n>` for at least two minor core
+  releases; an unknown one is `schema_unsupported`.
 - TOON and text follow the same data but are not a contract; scripts MUST use `--json`.
 - **Renames and deprecations**: a renamed command or flag stays in the tree with `deprecated: {in, use}` for at
   least two minor releases. It keeps working, and text and TOON output add the hint "`--to-agent` is now `--to`".

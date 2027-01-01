@@ -173,7 +173,7 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
 
 ## Proposed: the service API (2027-01-01, pending the owner's review)
 
-From [api.md](api.md) section 9.2. Not decided until the owner has reviewed api.md.
+From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not decided until the owner has reviewed api.md.
 
 - **D57. One HTTP API under `/api/v1`** backs every store-backed `aw` command; CLI `--json` and API responses are
   the same data object with the same schema id.
@@ -198,3 +198,7 @@ From [api.md](api.md) section 9.2. Not decided until the owner has reviewed api.
   `/api/v1/openapi.json`; the UI starter declares the schema majors it needs.
 - **D68. Service start/stop/restart and core sync stay CLI-only** (they must work with the service down); team
   runner operations go through the API.
+- **D69. The API is versioned with semver**, separate from the core's version: the major is in the path
+  (`/api/v1`) and in every schema id, minor for compatible additions, patch for fixes; shown in `AW-API-Version`,
+  `/meta` and OpenAPI; the previous major is served for two minor core releases; CI fails a contract change
+  without the matching bump.

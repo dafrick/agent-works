@@ -312,7 +312,7 @@ Who: O owner, A named agent, W watcher. "socket" means the route exists on the u
 | `POST /api/v1/posts/todo` | `aw post todo` | A | `aw.post.todo/1` |
 | `GET /api/v1/decisions` | `aw decision list` | O A W | `aw.decision.list/1` |
 | `GET /api/v1/decisions/{id}` | `aw decision show` | O A W | `aw.decision.show/1` |
-| `POST /api/v1/decisions/{id}/answer` | `aw decision answer`, `aw decide` | O | `aw.decision.answer/1` |
+| `POST /api/v1/decisions/{id}/answer` | `aw decision answer` | O | `aw.decision.answer/1` |
 | `POST /api/v1/decisions/{id}/withdraw` | `aw decision withdraw` | A (own, open) | `aw.decision.withdraw/1` |
 | `GET /api/v1/todos` | `aw todo list` | O A W | `aw.todo.list/1` |
 | `POST /api/v1/todos/done` | `aw todo done` | O | `aw.todo.done/1` |
@@ -380,7 +380,7 @@ waiting_on_owner: {decisions, todos, oldest}, schedules_due: [], subagents: [], 
   never consumes (the CLI's `--keep`; the UI's item preview).
 - `POST /inbox/done` body `{ids: ["i219", "i221"]}`: consumes each (message/update read, event handled, for the
   owner a to-do done). Returns `{results: [{id, state, noop}]}`. One bad id fails the whole call before anything
-  changes (`not_found`, `wrong_kind` for a decision, with hint `aw decide`).
+  changes (`not_found`, `wrong_kind` for a decision, with hint `aw decision answer`).
 - `PUT /inbox/{id}/important` body `{important: true|false}` (`--off` sends `false`). Returns `{id, important,
   noop}`.
 

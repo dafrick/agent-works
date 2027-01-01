@@ -144,7 +144,7 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
 - **D43. Output: text on a terminal, TOON otherwise, `--json` a versioned stable contract**; next-step hints in
   text and TOON only.
 - **D44. Grammar `aw <module> <verb>`**, a bare module shows its home, a fixed set of top-level aliases (`send`,
-  `reply`, `decide`, `whoami`, `help`); synonyms are usage errors that name the command.
+  `reply`, `decide`, `whoami`, `help`; amended by D79); synonyms are usage errors that name the command.
 - **D45. Ids are short prefixed integers** (`t42`, `i108`, `s7`); bare numbers and `thread:42` accepted where
   unambiguous; an item id stands for its thread where a thread is expected.
 - **D46. One self-describing command tree** is the source of the parser, help, `aw commands`, the generated skill
@@ -157,7 +157,7 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
   argument, `-` or `--body-file`, never implicitly from stdin.
 - **D51. Schedule times**: relative, clock, weekday, date and ISO forms in the instance time zone; `--every`
   interval, `day`, `weekday` or a weekday list; no cron in v1; missed deliveries delivered once.
-- **D52. `aw schedule <when>` becomes `aw schedule add <when>`; `aw decide` takes an option and `--text`; the
+- **D52. `aw schedule <when>` becomes `aw schedule add <when>`; `aw decision answer` takes an option and `--text`; the
   `--free-text` flag is dropped** (free text is always allowed, D20).
 - **D53. The CLI is checked by clerical** with a config generated from the command tree, plus pytest for
   `aw`-specific rules; an AXI-style agent benchmark runs on CLI changes and before releases, not blocking.
@@ -168,7 +168,7 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
 - **D55. Only `aw inbox read` and `aw inbox done` consume items.** `aw thread show` never marks anything read, so
   an agent looking up context cannot drop work it has not acted on.
 - **D56. Owner-only commands refuse a harness session without `AW_AGENT`.** When `aw` sees it runs inside a harness
-  (`CLAUDECODE`, `CODEX_*`) and no `AW_AGENT` is set, `decide`, `todo done` and `inbox list --of` fail with
+  (`CLAUDECODE`, `CODEX_*`) and no `AW_AGENT` is set, `decision answer`, `todo done` and `inbox list --of` fail with
   `forbidden` unless `AW_OWNER=1`. The owner's own terminal is unaffected. It guards the CLI only; the owner decides
   mostly in the UI, whose path to the service is an open question.
 
@@ -235,3 +235,7 @@ From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not dec
   through package entry points. ([architecture.md](architecture.md) 13)
 - **D78. No instance-specific `aw` commands in v1.** Project-specific actions are scripts or tools of their own
   (principle 6); what belongs in core is a local patch; a module plugin interface waits for a second user.
+- **D79. Aliases are `send`, `reply`, `read`, `whoami` and `help`** (amends D44: `decide` dropped, since agents
+  cannot decide and the owner decides in the UI; `read` added for `aw inbox read`). Common synonyms (`aw done`,
+  `aw message`, `aw ask`, `aw ls`, `aw decide`, ...) are near misses whose error names the right command. Usage
+  errors are counted by what was typed, as a metric the Operations Manager curates to add aliases or better hints.

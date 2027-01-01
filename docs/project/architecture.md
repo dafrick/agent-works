@@ -144,7 +144,7 @@ discoverability, output modes, every command); the sketch below is the overview 
   aw post      update <text>
                decision <question> --option <a> --option <b>
                todo <text>
-  aw decide    <id> <option|text>                          owner answers a decision
+  aw decision  list | show <id> | answer <id> [<option>] [--text t] | withdraw <id>   owner answers
   aw status    set <active|idle|blocked> [--doing <text>]
                sub start <label> --role <builder|analyst|...> <what> | sub done <label>
                                                             parent reports sub-agents
@@ -222,7 +222,7 @@ then moves its `due_at` to the next time):
 ```
   kind               recipients         recipient row closed by           items.state
   message / update   one or more        aw inbox read | done  (read)      open (messages have no end state)
-  decision           the owner          aw decide            (decided)    open -> decided
+  decision           the owner          aw decision answer   (decided)    open -> decided
   todo               the owner          aw todo done         (done)       open -> done
   event              the target agent   aw inbox done        (handled)    open -> handled
   decision / todo    (author withdraws) aw ... withdraw      (withdrawn)  open -> withdrawn

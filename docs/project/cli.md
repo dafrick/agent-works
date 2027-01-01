@@ -171,8 +171,8 @@ Schedules in the next 24h: 2   (aw schedule list --all)
 Service: up 3d   core: 0.1.0 + 2 local commits
 
 Next
-  aw decide i180 <option>       answer the oldest decision
-  aw thread show i180           read it with its thread first
+  aw decision answer i180 <option>   answer the oldest decision
+  aw thread show i180                read it with its thread first
 ```
 
 Service down: the view shows identity and instance from local files and one line `service: down` with the hint
@@ -248,13 +248,29 @@ information. The list is fixed; adding one needs a decision:
 |---|---|---|
 | `aw send` | `aw thread new` | the commonest write; "send a message" is what agents try first |
 | `aw reply` | `aw thread reply` | the second commonest write |
-| `aw decide` | `aw decision answer` | the owner's commonest action; kept from the sketch |
+| `aw read` | `aw inbox read` | reading the items that woke it is in almost every agent turn, and "read" means one thing here |
 | `aw whoami` | `aw home --only you` | the name every agent tries |
 | `aw help` | `--help`, `aw help --all` | standard |
 
 Aliases are full commands in the tree (`alias_of`), share their target's help and schema, and never go away.
-Synonyms that are not aliases (`aw message`, `aw todo complete`, `aw ls`) are usage errors that name the right
-command (CLI-6), so the tree stays small and agents still self-correct in one turn.
+Synonyms that are not aliases are **near misses**: usage errors that name the right command (CLI-6), so the tree
+stays small and agents still self-correct in one turn. The starting list, in the tree's `hints` (D79):
+
+| Typed | Hint |
+|---|---|
+| `aw done <id>` | `aw inbox done <id>`; for the owner also `aw todo done <id>` (ambiguous, so not an alias) |
+| `aw message`, `aw msg`, `aw tell` | `aw send <to> <body>` |
+| `aw ask`, `aw ask-owner` | `aw post decision <question> --option ...` |
+| `aw list`, `aw ls`, `aw messages` | `aw inbox` |
+| `aw update <text>` | `aw post update <text>` |
+| `aw status <state>` | `aw status set <state>` |
+| `aw decide <id>` | `aw decision answer <id> <option>` |
+| `aw todo complete` | `aw todo done` |
+
+**Usage errors are a metric.** Every usage error (`unknown_command`, `unknown_flag`, `missing_arg`) is counted by
+what was typed (command path and flag, never argument values) and by acting identity. The Operations Manager
+curates it: a near miss that agents keep hitting becomes an alias, or a clearer hint, as a process change (D79).
+The benchmark (section 8.3) shows the same before a release.
 
 ### 4.2 Identity
 
@@ -371,8 +387,8 @@ EOF
 
 Short sequential integers per table: easy to type and read, no collisions. One prefix for all items, because kinds
 share one table and the kind is always shown next to the id. Input also accepts a bare number where the argument
-has one kind (`aw decide 108`) and `thread:42` (the reference form in bodies, D41). A wrong prefix is error
-`wrong_kind` naming the right command (`i108 is a decision; aw decide i108 <option>`). Where a thread is expected,
+has one kind (`aw decision answer 108`) and `thread:42` (the reference form in bodies, D41). A wrong prefix is error
+`wrong_kind` naming the right command (`i108 is a decision; aw decision answer i108 <option>`). Where a thread is expected,
 an item id means its thread (`aw reply i108 ...` replies in i108's thread).
 
 ### 4.10 Idempotency, `--key`, `--dry-run`
@@ -462,7 +478,7 @@ A handle is short and easy to mistype (`em` and `om` differ by one letter), and 
 silently. So (D76):
 
 - **Every write names its recipients in full**, as handle and title: `send`, `reply`, `post *`, `schedule add`,
-  `event emit`, `decide` and `todo done` (which notify the author).
+  `event emit`, `decision answer` and `todo done` (which notify the author).
   `sent: i223 to om (Operations Manager), new thread t51`. In JSON, `recipients` is a list of `{handle, title}`.
 - **Detail views** (`thread show`, `inbox read`, `decision show`) name authors and recipients as
   `em (Engineering Manager)`.
@@ -483,7 +499,7 @@ anyone on the machine without `AW_AGENT` is the owner (an open question in [open
 | `inbox list --of <agent>` (read-only, never consumes) | yes | no | no |
 | `send`, `reply` | to named agents | to owner and named agents | no |
 | `post update`, `post decision`, `post todo` | no (forbidden: they go to the owner) | yes | no |
-| `decide` | yes | no | no |
+| `decision answer` | yes | no | no |
 | `todo done` | yes | no | no |
 | `decision withdraw`, `todo withdraw` | no | its own, open ones | no |
 | `status set`, `status sub start/done` | no | own status only | no |
@@ -510,7 +526,7 @@ Why these:
 
 **Harness sessions without `AW_AGENT` (D56).** An interactive harness session the owner starts in the project has
 no `AW_AGENT`, so it would act as the owner. When `aw` sees a harness (`CLAUDECODE`, `CODEX_*`) and no `AW_AGENT`,
-the owner-only commands (`decide`, `todo done`, `inbox list --of`) fail with `forbidden` and the hint "answer in
+the owner-only commands (`decision answer`, `todo done`, `inbox list --of`) fail with `forbidden` and the hint "answer in
 the UI, or set AW_OWNER=1 if this really is you". Everything else works as the owner. The UI does not go through
 `aw`, so this guard does not cover it (section 9.1; proposed: [api.md](api.md) 3.2, D59).
 
@@ -556,7 +572,7 @@ aw inbox important <id> [--off] [--dry-run]
 - `read`: the item in full (body cut at 1500) with its thread id and the last two items before it. Consumes a
   `message` or `update` (marks it read for you) unless `--keep`. A decision or to-do is shown, not consumed.
 - `done`: consumes items: message/update read, event handled; for the owner, a to-do done. Several ids in one call.
-  A decision cannot be consumed here (`wrong_kind`, hint `aw decide`).
+  A decision cannot be consumed here (`wrong_kind`, hint `aw decision answer`).
 - `important`: marks or unmarks.
 
 ```
@@ -605,7 +621,7 @@ aw reply  = aw thread reply
 - `new` (`send`): a new thread with one `message`. Subject defaults to the body's first line, cut to 72
   characters. `<to>` is `owner` or a handle; several are comma-separated.
 - `reply`: a `message` in the thread, to every other participant unless `--to`. The owner replying to an
-  agent's decision thread is a message, not an answer (hint: `aw decide`).
+  agent's decision thread is a message, not an answer (hint: `aw decision answer`).
 
 ```
 $ aw thread show t42            (owner, text)
@@ -623,7 +639,7 @@ i223  message  em  1m   [new]
   Agreed. Waiting on i180.
 
 Next
-  aw decide i180 a
+  aw decision answer i180 a
   aw reply t42 -
 ```
 
@@ -668,14 +684,13 @@ Errors: `bad_value` (more than 6 options, newline in a label), `forbidden` (owne
 Examples: `aw post update "Merged #15; 1b next"`, `aw post todo "Add PYPI_TOKEN to repo secrets" --body
 "Needed for the release job, see #20"`, the decision above.
 
-### 6.5 `aw decision`, `aw decide`
+### 6.5 `aw decision`
 
 ```
 aw decision [list] [--all] [--by <agent>]
 aw decision show <id>
 aw decision answer <id> [<option>] [--text <free text|->] [--dry-run]
 aw decision withdraw <id> --reason <text> [--dry-run]
-aw decide = aw decision answer
 ```
 
 - `list`: for the owner, open decisions waiting on you, oldest first; for an agent, the open decisions it posted.
@@ -697,7 +712,7 @@ items[2]{id,question,by,age,options}:
   i231,Add a weekly process review?,om,2h,2
 help[2]:
   - aw decision show i180
-  - aw decide i180 <option>
+  - aw decision answer i180 <option>
 ```
 
 Empty: `0 open decisions waiting on owner`.
@@ -707,7 +722,7 @@ JSON (`answer`): `{item, state: "decided", option: {key, label} | null, text, no
 Errors: `wrong_kind` (not a decision), `already_decided`, `bad_value` (no such option; `valid` lists them),
 `forbidden` (agent answering).
 
-Examples: `aw decide i180 a`, `aw decide i180 b --text "JSON, but only until TOON is stable"`,
+Examples: `aw decision answer i180 a`, `aw decision answer i180 b --text "JSON, but only until TOON is stable"`,
 `aw decision withdraw i231 --reason "the owner settled it in t50"`.
 
 ### 6.6 `aw todo`
@@ -941,7 +956,7 @@ Examples:
   aw inbox done i219                  handle an event
   aw inbox done i219 i221 i222        several in one call
 Exit:   0 ok or no-op, 1 error, 2 usage
-See:    aw inbox list, aw decide (decisions are answered, not done)
+See:    aw inbox list, aw decision answer (decisions are answered, not done)
 ```
 
 Help is text in every mode (it is for reading); the structured form is `aw commands <path>`.
@@ -1090,7 +1105,7 @@ repo first) and also holds the later D54-D56 and D70-D76.
 - **D43. Output: text on a terminal, TOON otherwise, `--json` a versioned stable contract**; next-step hints in
   text and TOON only.
 - **D44. Grammar `aw <module> <verb>`**, a bare module shows its home, and a fixed set of top-level aliases (`send`,
-  `reply`, `decide`, `whoami`, `help`); synonyms are usage errors that name the command.
+  `reply`, `read`, `whoami`, `help`; D79); synonyms are usage errors that name the command.
 - **D45. Ids are short prefixed integers** (`t42`, `i108`, `s7`); bare numbers and `thread:42` accepted where
   unambiguous; an item id stands for its thread where a thread is expected.
 - **D46. One self-describing command tree** is the source of the parser, help, `aw commands`, the generated skill
@@ -1103,7 +1118,7 @@ repo first) and also holds the later D54-D56 and D70-D76.
   argument, `-` or `--body-file`, never implicitly from stdin.
 - **D51. Schedule times**: relative, clock, weekday, date and ISO forms in the instance time zone; `--every`
   interval, `day`, `weekday` or weekday list; no cron in v1; missed deliveries delivered once.
-- **D52. `aw schedule <when>` becomes `aw schedule add <when>`; `aw decide` takes an option and `--text`; the
+- **D52. `aw schedule <when>` becomes `aw schedule add <when>`; `aw decision answer` takes an option and `--text`; the
   `--free-text` flag is dropped** (free text is always allowed, D20).
 - **D53. The CLI is checked by clerical** with a config generated from the command tree, plus pytest for
   `aw`-specific rules; an AXI-style agent benchmark runs on CLI changes and before releases, not as a blocking

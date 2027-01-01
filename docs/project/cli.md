@@ -491,6 +491,12 @@ Why these:
 - **Watchers** run under the watcher process with `AW_WATCHER=<name>` (and `AW_INSTANCE`), act as
   `watcher:<name>`, and may only emit events and record metrics.
 
+**Harness sessions without `AW_AGENT` (D56).** An interactive harness session the owner starts in the project has
+no `AW_AGENT`, so it would act as the owner. When `aw` sees a harness (`CLAUDECODE`, `CODEX_*`) and no `AW_AGENT`,
+the owner-only commands (`decide`, `todo done`, `inbox list --of`) fail with `forbidden` and the hint "answer in
+the UI, or set AW_OWNER=1 if this really is you". Everything else works as the owner. The UI does not go through
+`aw`, so this guard does not cover it (section 9.1).
+
 **Sub-agents, v1 limitation.** Sub-agents inherit their parent's environment, so `aw` sees them as the parent and
 cannot tell them apart (architecture section 3). In v1 the rule "sub-agents don't message, post or decide" is
 enforced by the team prompt only (D15). The error is specified now for later: when a harness adapter can mark a
@@ -567,7 +573,7 @@ Examples: `aw inbox --kind event`, `aw inbox read i214`, `aw inbox done i219 i22
 
 ```
 aw thread [list] [--with <agent>] [--open] [--all]
-aw thread show <thread|item> [--last <n>] [--full] [--keep]
+aw thread show <thread|item> [--last <n>] [--full]
 aw thread new <to>[,<to>...] <body|-> [--subject <s>] [--important] [--body-file <p>] [--key <k>] [--dry-run]
 aw thread reply <thread|item> <body|-> [--to <agent>,...] [--important] [--body-file <p>] [--key <k>] [--dry-run]
 aw send   = aw thread new
@@ -576,9 +582,9 @@ aw reply  = aw thread reply
 
 - `list`: threads you take part in, latest activity first. Fields: `id, subject, with, last, open` (`open` = count
   of unconsumed items for you).
-- `show`: the thread's last 10 items (`--last`), oldest first, bodies cut at 1500. Marks your unread messages and
-  updates in it as read when shown in full, unless `--keep`. Given an item id, shows that item's thread, with the
-  item marked.
+- `show`: the thread's last 10 items (`--last`), oldest first, bodies cut at 1500. It never consumes anything
+  (D55): a message leaves your inbox only through `aw inbox read` or `aw inbox done`, so looking up context cannot
+  drop work. Unread items are marked `[new]`. Given an item id, shows that item's thread, with the item marked.
 - `new` (`send`): a new thread with one `message`. Subject defaults to the body's first line, cut to 72
   characters. `<to>` is `owner` or a handle; several are comma-separated.
 - `reply`: a `message` in the thread, to every other participant unless `--to`. The owner replying to an
@@ -1006,12 +1012,11 @@ of more than 10% blocks the release until explained.
 
 ### 9.1 Open questions
 
-- **Owner's own harness sessions**: an interactive Claude Code session the owner runs in the project has no
-  `AW_AGENT`, so it acts as the owner and could answer decisions. Should `aw` refuse owner-only commands when it
-  detects a harness (`CLAUDECODE`, `CODEX_*`) without `AW_AGENT`, unless `AW_OWNER=1`? Ties to "who may run `aw`
-  as the owner" in open.md. → 1a design.
-- **Consuming on `thread show`**: marking shown messages as read saves calls, but an agent skimming threads may
-  consume items it has not acted on. Keep, or read only on `inbox read`? → benchmark tasks 4 and 5 decide.
+- **The UI as the owner's channel**: owner decisions come mostly from the UI, which talks to the service over HTTP
+  on 127.0.0.1, not through `aw`, so the `AW_OWNER` guard (D56) does not cover it. Any process on the machine,
+  agents included, could call that API as the owner. How does the service know a request comes from the owner's
+  browser (for example a per-instance owner secret the UI holds as a cookie, or a separate socket), given that
+  agents run as the same Unix user? → 1a design, with "who may run `aw` as the owner" in open.md.
 - **Consuming clerical**: decided: it moves to its own repo
   ([herdr-voice#261](https://github.com/dafrick/herdr-voice/issues/261)); until then, the pytest checks alone.
 

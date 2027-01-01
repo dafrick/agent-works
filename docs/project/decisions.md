@@ -164,3 +164,9 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
   and agent-works takes it as a pinned flake input.
 - **D54. TOON comes from the `toon-format` library** (the official Python implementation, MIT, no dependencies),
   pinned, not an encoder of our own.
+- **D55. Only `aw inbox read` and `aw inbox done` consume items.** `aw thread show` never marks anything read, so
+  an agent looking up context cannot drop work it has not acted on.
+- **D56. Owner-only commands refuse a harness session without `AW_AGENT`.** When `aw` sees it runs inside a harness
+  (`CLAUDECODE`, `CODEX_*`) and no `AW_AGENT` is set, `decide`, `todo done` and `inbox list --of` fail with
+  `forbidden` unless `AW_OWNER=1`. The owner's own terminal is unaffected. It guards the CLI only; the owner decides
+  mostly in the UI, whose path to the service is an open question.

@@ -505,7 +505,8 @@ CLI-only, because they act on systemd or uv and must work with the service down 
 
 - `aw service start|stop|restart`: starting the service cannot go through the service. An agent's `--reason` is
   posted as an update once the service answers again.
-- `aw core sync`: rebuilds the venv; long-running, and not the service's business.
+- `aw core sync|checkout|use|release` and `aw init`: they clone, build venvs and write files; long-running, and
+  not the service's business.
 - `aw service status`: reads systemd first. When the service is up it adds the data of `GET /service`; when it is
   down it fills the same schema with `state: "down"` from systemd and local files. `aw core status` runs locally
   too. Contract tests (8.1) compare these to the API only while the service is up.

@@ -44,7 +44,8 @@ parallel once 1a's interfaces are fixed.
   ADRs: runner per named agent, harness adapters.
 - **1c. Starter UI**: served by the service; inbox, threads with reply, decisions, to-dos, team status; live updates.
 - **1d. Process repo and first team**: `.agent-works/` layout, team prompt, EM and PM role starters, process log
-  format, set up by hand (no wizard yet) for this repo. ADR: core vs starters, nested process repo.
+  format; a basic, flags-only `aw init` and `aw core checkout|use|release` (D70, D71), used to set up this repo's
+  own instance (`aw init --core-worktree-of .`). ADR: core vs starters, nested process repo.
 
 Done when: EM and PM run on this repo as systemd services, the owner talks to them only through the UI, and the EM
 has planned slice 2 as an OpenSpec change.
@@ -71,9 +72,11 @@ Parent-reported sub-agent status in the UI, important items, filters, the retent
 
 A Bug Triage role starter, added to this instance by the PM. Proves that a role can be added while the team runs.
 
-## 7. `aw init` wizard and starter catalog
+## 7. Starter catalog and guided init
 
-Mode, team, harness, project docs, watchers, UI; writes `.agent-works/` and registers the instance.
+The basic `aw init` exists since 1d. This slice adds the starter catalog (more roles, project-docs layouts,
+watchers, UI variants) as `aw init` options, and the guided home view of an uninitialised directory that walks
+through the flags.
 
 ## 8. Starter add, new, updates
 

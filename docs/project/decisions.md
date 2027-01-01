@@ -171,6 +171,17 @@ From [cli.md](cli.md) section 9.2; the owner agreed to all of them after review.
   `forbidden` unless `AW_OWNER=1`. The owner's own terminal is unaffected. It guards the CLI only; the owner decides
   mostly in the UI, whose path to the service is an open question.
 
+## Instance setup and the core source (2027-01-01)
+
+- **D70. `aw init` sets up an instance with a vanilla core** (`pypi:agent-works==<version>`), flags only, every
+  flag with a default, never overwriting a customised file. A basic version is part of slice 1d and sets up this
+  repo's own instance; slice 7 adds the starter catalog and guided setup. ([cli.md](cli.md) 6.16)
+- **D71. `aw core checkout` switches an instance to a checkout of the core, any time after init**: a clone `aw`
+  owns (in the state dir, or at `--path`), an existing clone adopted as it is (`--path` to a clone you already
+  have, for example next to your project; `aw` never switches its branch or deletes it), or a worktree of a repo
+  (`--worktree-of`, how agent-works builds agent-works). `aw init --core-checkout` does both in one step;
+  `aw core use <version>` moves between releases and `aw core release` goes back to vanilla. Extends D37.
+
 ## Proposed: the service API (2027-01-01, pending the owner's review)
 
 From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not decided until the owner has reviewed api.md.
@@ -196,7 +207,7 @@ From [api.md](api.md) section 9.2 (D69 from the owner's semver request). Not dec
 - **D66. The service parses schedule times**, so the CLI and the UI share one parser and one clock.
 - **D67. JSON Schemas in `agent_works/schemas/` and one route table generate the OpenAPI document** at
   `/api/v1/openapi.json`; the UI starter declares the schema majors it needs.
-- **D68. Service start/stop/restart and core sync stay CLI-only** (they must work with the service down); team
+- **D68. Service start/stop/restart, `aw init` and the `aw core` commands stay CLI-only** (they must work with the service down); team
   runner operations go through the API.
 - **D69. The API is versioned with semver**, separate from the core's version: the major is in the path
   (`/api/v1`) and in every schema id, minor for compatible additions, patch for fixes; shown in `AW-API-Version`,

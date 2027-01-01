@@ -442,6 +442,7 @@ never half-applied.
 | `body_too_large` | 1 | body over the limit | put it in a file or PR and link it |
 | `schema_unsupported` | 1 | `--api-version` major not served | the served majors |
 | `core_mismatch` | 1 | CLI and service versions incompatible | `aw core sync && aw service restart` |
+| `already_initialised` | 1 | `aw init` where a different instance exists | `aw starter add`, `aw core checkout` |
 | `internal` | 1 | a bug | `aw ... --debug`, then file an issue |
 
 Exit codes are listed in every `--help` ("Exit: 0 ok or no-op, 1 error, 2 usage").
@@ -476,7 +477,8 @@ anyone on the machine without `AW_AGENT` is the owner (an open question in [open
 | `schedule add` | yes, `--to` required | to self (default) or another named agent | no |
 | `schedule cancel` | any | ones it authored or that target it | no |
 | `phase set`, `metrics record` | yes | yes | `metrics record` only |
-| `team start/stop/restart/wake`, `service *`, `core sync` | yes | yes, with `--reason` | no |
+| `team start/stop/restart/wake`, `service *`, `core sync/checkout/use/release` | yes | yes, with `--reason` | no |
+| `init`, `open` | yes | no | no |
 
 Why these:
 
@@ -859,24 +861,49 @@ aw service [status]
 aw service start|stop|restart [--reason <text>] [--dry-run]
 aw core [status]
 aw core sync [--reason <text>] [--dry-run]
+aw core checkout [--path <dir>] [--from <git url>] [--ref <tag|branch>] [--reason <text>] [--dry-run]
+aw core checkout --worktree-of <repo> [--ref <branch>] [--reason <text>] [--dry-run]
+aw core use <version> [--reason <text>] [--dry-run]
+aw core release [--force] [--reason <text>] [--dry-run]
 ```
 
 - `service status` works with the service down (it reads systemd): `state, since, socket, port, store, core`.
-- `core status` (D37): source, version, local commits on `local/<instance>`, whether the venv matches the source.
-  `core sync` rebuilds the venv with uv; a service restart is a separate step (hint).
+- `core status` (D37): source, who owns it (`aw` or you), version, branch and commits ahead of the upstream
+  release, whether the venv matches the source.
+- `core sync` rebuilds the venv with uv; a service restart is a separate step (hint).
+- `core checkout` (D71) switches a vanilla instance to a checkout of the core, in one of four ways:
+
+  | Call | What happens | Owned by |
+  |---|---|---|
+  | `aw core checkout` | clones upstream (or `--from`) into the state dir (`.../<instance>/core/src`) at the tag of the running version, on a new branch `local/<instance>` | `aw` |
+  | `aw core checkout --path <dir>`, `<dir>` missing or empty | the same clone, at `<dir>`, for example next to the project | `aw` |
+  | `aw core checkout --path <dir>`, `<dir>` an existing agent-works clone | adopts it as it is: no clone, no branch switch; `aw` checks it is an agent-works repo and warns if it is dirty | you |
+  | `aw core checkout --worktree-of <repo>` | a worktree of `<repo>` in the state dir at `--ref` (default `main`), so switching branches in `<repo>` never changes what runs; how agent-works builds agent-works | `aw` |
+
+  Then it sets `source = "path:<dir>"` and `owned_by` in `instance.toml`, runs `core sync`, and hints
+  `aw service restart`. Several instances may adopt one clone; `core status` says so, because a commit there
+  reaches all of them at their next sync.
+- `core use <version>`: on a vanilla instance, moves to another release, then syncs. On a checkout it is
+  `wrong_kind` with the hint `aw core release`.
+- `core release`: back to vanilla at the checkout's base version. A checkout `aw` owns is removed; it refuses while
+  its branch has commits that are neither upstream nor pushed anywhere, unless `--force`. An adopted clone is never
+  touched: `aw` only stops using it.
 
 ```
 $ aw core
 core:
   source: "path:~/projects/agent-works-core"
+  owned_by: you
   version: 0.1.0
-  local_commits: 2
+  branch: local/my-app
+  ahead_of_upstream: 2
   venv: in sync
 help[1]:
   - aw core sync --dry-run
 ```
 
-Examples: `aw service restart --reason "deploy local patch"`, `aw core sync --dry-run`.
+Examples: `aw service restart --reason "deploy local patch"`, `aw core checkout --path ~/projects/agent-works-core`,
+`aw core checkout --worktree-of .`, `aw core release --dry-run`.
 
 ### 6.14 `aw help`, `aw commands`, `aw --version`
 
@@ -910,15 +937,38 @@ Help is text in every mode (it is for reading); the structured form is `aw comma
 
 Marked `since` in the tree only when built; listed here so names are reserved.
 
-- `aw init [--mode project|continuous] [--dry-run]` (slice 7): flags only, no wizard prompts; a missing choice is
-  `missing_arg` listing the options. "Wizard" means the home view of an uninitialised directory walks through
-  flags.
+- The starter catalog and guided setup for `aw init` (slice 7): `aw init` itself is in slice 1d (6.16); slice 7
+  adds catalog options and the home view of an uninitialised directory that walks through the flags (no prompts).
 - `aw starter list|add <name>|diff <name>` (slice 8): `add` and `diff` with `--dry-run`.
 - `aw new role|watcher|metric <name> [--dry-run]` (slice 8).
 - `aw watcher list|run <name> --once [--dry-run]|test <name>` (slice 4): `run --once --dry-run` prints the events it
   would emit.
 - `aw setup hook [--harness claude|codex] [--dry-run]` (maybe): AXI's opt-in hook for sessions the runner does not
   manage. See the open question on owner sessions.
+
+### 6.16 `aw init` (slice 1d)
+
+```
+aw init [--mode project|continuous] [--team em,pm] [--harness claude] [--name <instance>]
+        [--core <version>] [--core-checkout [--path <dir>] | --core-worktree-of <repo>] [--dry-run]
+```
+
+Run by the owner in the project directory (D70). Flags only; every flag has a default (`project`, `em,pm`,
+`claude`, the directory name, the version of the `aw` that runs it), so bare `aw init` works, and `--dry-run` lists
+every file and unit it would create.
+
+1. Creates `.agent-works/` as its own git repo (D30), adds it to the project's `.gitignore`, writes
+   `instance.toml`, `team.toml`, the team prompt and the role files from the starters, and commits.
+2. Sets the core source: vanilla by default (`source = "pypi:agent-works==<version>"`); `--core-checkout` or
+   `--core-worktree-of` runs `aw core checkout` with the same options afterwards.
+3. Builds the instance venv with uv, registers the instance in `~/.config/agent-works/instances.toml`, installs the
+   systemd user units, and prints the next steps (`aw service start`, `aw open`, `aw team start em`).
+
+Already initialised: `(no-op)` for what matches, and `already_initialised` with a hint (`aw starter add`,
+`aw core checkout`) for anything else; it never overwrites a customised file. The first `aw` comes from
+`uv tool install agent-works`; after init it hands off to the instance venv (D37).
+
+Examples: `aw init --dry-run`, `aw init --team em,pm,rm`, `aw init --core-worktree-of .` (agent-works itself).
 
 ## 7. Schema versioning and compatibility
 

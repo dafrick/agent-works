@@ -156,7 +156,10 @@ discoverability, output modes, every command); the sketch below is the overview 
   aw metrics   show | record <name> <value>
   aw team      list | start <agent> | stop <agent> | restart <agent> | wake <agent>
   aw service   start | stop | status                        (usually via systemd)
-  aw init      (later: wizard)    aw starter add ...    aw new <kind> <name>   (later slices)
+  aw core      status | sync | checkout [--path d | --worktree-of r] | use <version> | release
+  aw init      [--mode] [--team] [--harness] [--core <v>] [--core-checkout | --core-worktree-of r]   (slice 1d)
+  aw open      one-time login link for the UI
+  aw starter add ...    aw new <kind> <name>                  (later slices)
 ```
 
 cli.md changes a few names: `aw schedule add <when> ...`, `aw decision`/`aw todo` modules, `aw reply`, and no
@@ -407,6 +410,8 @@ its core source (D37):
     source = "pypi:agent-works==0.4.2"            # the normal case
     # or
     source = "path:~/projects/agent-works-core"   # a checkout with local commits
+    owned_by = "you"                              # "aw": made by aw core checkout;
+                                                  # "you": a clone you had, adopted
 
   ~/projects/agent-works-core          clone of upstream (remote "upstream")
      upstream/v0.4.2 --o--o--o local/<instance>    the instance's own commits
@@ -414,6 +419,20 @@ its core source (D37):
   ~/.local/state/agent-works/<instance>/core/venv  built by `aw core sync` with uv;
                                                     units and runners use it; the global
                                                     `aw` hands off to it
+```
+
+How an instance gets its source (D70, D71):
+
+```
+  aw init                         vanilla: pypi:agent-works==<version>
+     |
+     +-- aw core checkout                      clone in the state dir, branch local/<instance>   (aw owns it)
+     +-- aw core checkout --path <new dir>     the same clone, where you want it                 (aw owns it)
+     +-- aw core checkout --path <your clone>  adopt a clone you already have, as it is          (you own it)
+     +-- aw core checkout --worktree-of <repo> a worktree pinned to main (agent-works itself)    (aw owns it)
+     |
+  aw core use <version>           another release, vanilla only
+  aw core release                 back to vanilla; an adopted clone is never touched
 ```
 
 1. **Change**: the PM (through a builder) commits on `local/<instance>` and runs `just check`.

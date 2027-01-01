@@ -1028,6 +1028,16 @@ See:    aw inbox list, aw decision answer (decisions are answered, not done)
 
 Help is text in every mode (it is for reading); the structured form is `aw commands <path>`.
 
+### 6.14a `aw audit`
+
+```
+aw audit [list] [--actor <@agent>] [--action <name>] [--target <id>] [--since <when>] [--limit <n>]
+```
+
+Read-only, newest first, one line per write the service accepted or refused (D98): time, actor (with `via` and
+`channel`), action, targets, reason, result. Message bodies are not in it; `aw thread show` has them. Readable by
+the owner and named agents, like other reads. Example: `aw audit --target i180`.
+
 ### 6.15 Later slices
 
 Marked `since` in the tree only when built; listed here so names are reserved.

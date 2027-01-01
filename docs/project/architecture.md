@@ -225,6 +225,17 @@ One SQLite file per instance. Tables and their main columns:
                                               unless --thread gave it)
                                  cancelled_at
                                  last_item_id -> items          (the message it last delivered)
+
+  audit  (append-only, D98)
+  -----------------------
+  id (pk), at
+  actor      @em | @owner | watcher:<name>, via (sub-agent label, type), channel (ui | cli)
+  action     the route or command, e.g. decision.answer, team.restart
+  targets    ids it touched (i180, t42, @em)
+  reason     when given
+  result     ok | error code
+  (no message bodies; a service write and its audit row commit in one transaction; not pruned with items;
+   own retention, default 1 year: about 35 MB a year at 1000 writes a day)
 ```
 
 How items move (a scheduled message becomes a normal `message` item, with `data.scheduled_id`, when it comes due:

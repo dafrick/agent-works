@@ -12,7 +12,7 @@ specs and the other files here (principle 7).
 - Slice 0, repo foundation: PR [#1](https://github.com/dafrick/agent-works/pull/1) (change `add-repo-foundation`),
   open. After it merges, archive the change in its own PR.
 - Slice 0.5, project docs: this folder, PR [#2](https://github.com/dafrick/agent-works/pull/2), open, stacked on #1.
-- Decisions ([decisions.md](decisions.md)): D1-D97 are decided.
+- Decisions ([decisions.md](decisions.md)): D1-D98 are decided.
 
 ## Next
 

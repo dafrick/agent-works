@@ -370,6 +370,7 @@ item's (D84). "socket" means the route exists on the unix socket only.
 | `GET /api/v1/agents/{agent}/memory` | (UI; 1b) | O | `aw.memory.list/1` |
 | `GET /api/v1/agents/{agent}/memory/{name}` | (UI; 1b) | O | `aw.memory.show/1` |
 | `PUT /api/v1/agents/{agent}/memory/{name}` | (UI; 1b) | O (`If-Match`) | `aw.memory.edit/1` |
+| `GET /api/v1/audit` | `aw audit list` | O A | `aw.audit.list/1` |
 | `GET /api/v1/openapi.json` | (none) | O A W | OpenAPI 3.1 |
 
 CLI-only, no route: `aw help`, `aw commands`, `aw --version` (from the command tree), `aw service start|stop|restart`,

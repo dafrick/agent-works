@@ -319,3 +319,7 @@ Agreed by the owner on 2027-01-01; the runner answers come from [research/runner
   Code keeps a resumed session's system prompt until it compacts (tested). No fresh session is needed.
 - **D97. claude.ai connectors are off for runner agents by default**; agents get only the MCP servers their role
   lists. `aw init` says so and offers to turn them on (`--claude-ai-connectors on`, a `team.toml` setting).
+- **D98. An append-only audit table**: one row per write the service accepts or refuses (time, actor with `via`
+  and `channel`, action, target ids, reason, result), no message bodies, committed with the write, not pruned with
+  items, kept 1 year by default; read with `aw audit list`. Status history, a transcript archive and an `observe`
+  grant come later (open.md).

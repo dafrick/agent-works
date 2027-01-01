@@ -8,8 +8,6 @@ belongs (spec, ADR, or [decisions.md](decisions.md)).
 - **Sub-agent hook under the runner's permission mode** (D80): the spike found that the plain rewrite is denied
   under `dontAsk` ([research/runner-spikes.md](research/runner-spikes.md) 3); the proposed narrow design waits for
   the owner. → this exploration, then 1b.
-- **An audit log, and what the Operations Manager may see** for metrics and process work (asked 2027-01-01).
-  → this exploration; affects the 1a data model.
 - **Notifications to the owner** outside the browser (phone push, email) for decisions and important items. → after
   slice 1; probably a watcher-like "notifier" starter.
 - **The extension contract** (watchers, metrics, notifiers, UI API, prompts, harness adapters). Proposed on
@@ -24,6 +22,10 @@ belongs (spec, ADR, or [decisions.md](decisions.md)).
 
 ## Later
 
+- **More history for the Operations Manager** (proposed 2027-01-01, deferred): status history, an archive of
+  runner transcripts (Claude Code deletes them after 30 days, and the owner's own sessions trigger that clean-up),
+  an `observe` grant to read other agents' inboxes, memories and logs, and private threads kept out of it. The audit
+  table (D98) is the first piece. → when the Operations Manager needs them.
 - **Per-harness enforcement of the sub-agent rule** (D15, D80) for harnesses other than Claude Code, and the
   fail-closed per-call ticket. → when a second harness or an MCP server of our own makes it matter.
 - **Should process changes use OpenSpec** (D31)? → revisit after a few weeks of process log.

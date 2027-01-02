@@ -376,4 +376,14 @@ Agreed by the owner on 2027-01-01; the runner answers come from [research/runner
   `brief` and `status` (repo paths or URLs); mode is in `instance.toml` and phase in the store. `aw home` shows
   them first, the team prompt tells agents to read the brief and keep the status current, and the UI header links
   them. Set by `aw init --brief --status`; in slice 1 (1a, 1d, 1e).
+- **D106. The build is traced from decision to test**: decisions.md (why) -> OpenSpec specs (what, with scenarios)
+  -> tests (one per scenario) -> code. Every decision names its destination (`→ spec:<capability> (<slice>)`,
+  `→ ADR`, `→ principle`, `→ process`); each change's proposal lists "Implements: D...", and each requirement cites
+  its decision. Changing an agreed decision takes a new decision (an amendment), never a quiet edit. `just
+  trace-check` (in CI) fails when a decision has no destination, when a finished slice's decisions are not cited in
+  a spec or ADR, or when a scenario has no test naming it. When a slice's specs are archived, the doc sections they
+  cover point to them. Before the owner's try-out, a reviewer agent compares the change's decisions and specs with
+  its diff (not with the implementer's summary). Slice 1's capabilities: 1a `identity`, `store`, `service-api`,
+  `cli-core`, `inbox`, `threads`; 1b `decisions`, `status`; 1c `runner`, `harness-claude`, `memory`; 1d `ui`,
+  `owner-sessions`; 1e `init-core`. The tooling is part of slice 0.6.
 

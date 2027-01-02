@@ -6,7 +6,7 @@ OpenSpec changes. "Done when" is what has to be true before the next slice start
 ```
   0    repo foundation               --+
   0.5  project docs                    |  built in a session with the owner
-  0.6  API contract tooling            |
+  0.6  API contract + traceability     |
   1    the EM works (1a-1e)          --+
   ---------------------------------------  from here the agent-works team builds it
   2    the OM joins
@@ -37,13 +37,19 @@ Done when: PR merged, `check` required on `main`, change archived.
 
 This folder. Done when: the owner has reviewed it and a fresh session can start slice 1 from `status.md` alone.
 
-## 0.6. API contract tooling
+## 0.6. API contract and traceability tooling
 
-Set up before any route exists (D103): the schemas as the single source, the OpenAPI document generated from them
-and committed, a semver check in `just check` and CI that compares it with `main` (a breaking change needs a major
-bump, any change at least a minor one, D69), and `docs/api-changelog.md`.
+Set up before any route exists (D103, D106):
 
-Done when: the check runs in CI and fails on a seeded breaking change without a version bump.
+- the schemas as the single source, the OpenAPI document generated from them and committed, a semver check in
+  `just check` and CI that compares it with `main` (a breaking change needs a major bump, any change at least a
+  minor one, D69), and `docs/api-changelog.md`;
+- `just trace-check` (D106), and a uniform destination tag on every decision in decisions.md
+  (`→ spec:<capability> (<slice>)`, `→ ADR`, `→ principle`, `→ process`);
+- the reviewer agent's brief for comparing a change with its decisions and specs.
+
+Done when: both checks run in CI; the semver check fails on a seeded breaking change without a version bump, and
+`trace-check` fails on a seeded decision without a destination.
 
 ## 1. The EM works
 

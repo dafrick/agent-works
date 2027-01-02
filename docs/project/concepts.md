@@ -42,7 +42,8 @@ The vocabulary of agent-works. [architecture.md](architecture.md) says how each 
   otherwise from its parent. It uses its own restricted command, `aw-sub --as ae15a2 <command>`, not `aw` (D99).
   Claude Code enforces this through a hook that allows or denies its commands (D80); other harnesses through the
   prompt.
-- **Team**: the set of named agents of one instance. The smallest team is EM + OM; both are mandatory.
+- **Team**: the set of named agents of one instance. The smallest team is EM + OM; both are mandatory. (Until
+  slice 2 the team is the EM alone; the OM joins in slice 2.)
 
 ## Roles and prompts
 

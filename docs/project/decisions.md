@@ -17,10 +17,11 @@ Legend: **ADR** = to become an ADR in the slice named; **spec** = to become requ
 ## Scope and shape
 
 - **D3. agent-works is a backbone of services**, not only a message board and not a monolithic runtime: service,
-  CLI, runner and watchers are core; team, roles, UI and metrics are starters. (principle 1; ADR in 1d)
+  CLI, runner and watchers are core; team, roles, UI and metrics are starters. (principle 1; ADR in 1e)
 - **D4. Every instance is customized**; core vs starters; starters are offered, never auto-applied.
   (principle 1)
-- **D5. Dogfooding** from slice 2; the first team is EM + OM, the only mandatory named agents. (principle 2)
+- **D5. Dogfooding** from slice 2: the EM builds from slice 2, and the OM joins in slice 2 (D101); EM and OM are
+  the only mandatory named agents. (principle 2)
 - **D6. Harness-agnostic** through one CLI; harness specifics in adapters. MCP may come later. (principle 3)
 - **D7. The whole process can be changed by the OM**, in plain Python. (principle 4)
 - **D8. Self-hosted next to the agents**, one owner per instance, several instances per machine. (principle 8)
@@ -29,10 +30,10 @@ Legend: **ADR** = to become an ADR in the slice named; **spec** = to become requ
 ## Modes
 
 - **D10. Modes are starting points, not types**: chosen at setup, deciding the starters; core never branches on
-  mode. An instance starts in project mode and the OM moves it to continuous mode. (spec in 7)
+  mode. An instance starts in project mode and the OM moves it to continuous mode. (spec in 8)
 - **D11. Starters can be added after init** (roles, watchers, metrics, docs layouts), which also makes `aw init`
-  modular. (spec in 8)
-- **D12. Phase is independent of mode** and exists in both. (spec in 2)
+  modular. (spec in 9)
+- **D12. Phase is independent of mode** and exists in both. (spec in 3)
 - **D13. Custom named roles are first-class**: any name. Roles and watchers can change while the team runs.
 
 ## Agents
@@ -45,15 +46,15 @@ Legend: **ADR** = to become an ADR in the slice named; **spec** = to become requ
 - **D16. Every named agent may use any kind of sub-agent** (builder, analyst, reviewer, tester), preferring the
   harness's built-in ones.
 - **D17. System prompt = team prompt + role prompt**, per agent, never in `CLAUDE.md`. Principle 7 is in the team
-  prompt. (spec in 1b/1d)
+  prompt. (spec in 1c/1e)
 
 ## Items
 
 - **D18. One item model with kinds**: message, update, decision, todo, event. Threads for all but events.
   (spec in 1a)
 - **D19. Every kind is consumed**: read, decided, done, handled; consumed items leave the inbox and the owner's
-  views, are kept, and are pruned by retention. (spec in 1a, retention in 5)
-- **D20. Decisions have options plus a free-text answer.** (spec in 1a)
+  views, are kept, and are pruned by retention. (spec in 1a, retention in 6)
+- **D20. Decisions have options plus a free-text answer.** (spec in 1b)
 
 ## Identity and instances
 
@@ -66,7 +67,7 @@ Legend: **ADR** = to become an ADR in the slice named; **spec** = to become requ
 ## Runner and sessions
 
 - **D24. The runner is core**: start, wake, restart; one per named agent, event-driven, as in the previous version
-  (systemd user service, headless session in stream-JSON, session id stored, resume after restart). (ADR in 1b)
+  (systemd user service, headless session in stream-JSON, session id stored, resume after restart). (ADR in 1c)
 - **D25. One long session per named agent by default.** No fresh session after idle gaps, for simplicity.
 - **D26. Keep the harness's default compaction thresholds**; add compaction instructions; compact at natural breaks.
 - **D27. Each named agent has persistent memory** for what has no other home (what it learned), and prefers
@@ -82,15 +83,15 @@ fixed at a session's first request; Anthropic advises saving progress to files.
 ## Watchers and tools
 
 - **D29. "Connectors" split into watchers (inbound events) and tools (outbound actions).** Any named agent can use
-  tools; watchers route events to named agents. (spec in 4)
+  tools; watchers route events to named agents. (spec in 5)
 
 ## Process
 
 - **D30. The process lives in a nested, separate git repo** at `<project>/.agent-works/`, ignored by the project
   repo, with its own remote. Branch checkouts never change the running team; the process stays versioned and backed
-  up. (ADR in 1d)
+  up. (ADR in 1e)
 - **D31. Process changes are recorded as a process log plus git history**; OpenSpec for process changes only if we
-  find we need it. (spec in 1d)
+  find we need it. (spec in 1e)
 
 ## Repo practice
 
@@ -113,7 +114,7 @@ fixed at a session's first request; Anthropic advises saving progress to files.
   global `aw` hands off to it. The OM changes the core on that branch, deploys with a sync and a service restart,
   records the patch in the process log, and upstreams what is generally useful; `aw core status` shows the drift.
   When agent-works builds agent-works, the instance runs from a separate worktree pinned to `main`, never from the
-  tree the team edits. (spec in 1a/1b; see architecture.md section 12)
+  tree the team edits. (spec in 1a/1c; see architecture.md section 12)
 - **D38. Our own memory, as files, behind a memory provider.** A flat directory per named agent in Claude Code's
   memory format: one memory per file with `name`, `description` and `type` (user, feedback, project, reference),
   and `MEMORY.md` as a one-line-per-memory index. Models already know this format, and it keeps the built-in memory
@@ -121,23 +122,23 @@ fixed at a session's first request; Anthropic advises saving progress to files.
   messages (D39). The
   harness's built-in memory is off, for the same behaviour in every harness (principle 3); Claude Code's auto memory
   pointed at the agent's directory may be tested as a variant. Snapshots go to the store for the UI and history.
-  No vector search to start. (spec in 1b)
+  No vector search to start. (spec in 1c)
 - **D39. Commitments are scheduled messages, built into `aw`.** An agent schedules a message to itself (or another
   named agent) for a time, optionally with a link and a repeat rule; at its time it is delivered and wakes the target.
   The owner sees and can cancel pending ones. Per-agent schedules in `team.toml` are scheduled messages too, so there
-  is one way to wake an agent on time. (spec in 1a, runner wake in 1b)
+  is one way to wake an agent on time. (spec and runner wake in 2)
 - **D40. A scheduled message lands in a thread, and a repeating one keeps to one thread.** With `--thread`, it posts
   into that thread. Without, the first delivery opens a new thread and the schedule remembers it, so every later
   delivery of a repeating schedule posts there. The delivered item is a plain `message` linked to its schedule; only
-  the target gets it in its inbox. Threads stay untyped. (spec in 1a)
+  the target gets it in its inbox. Threads stay untyped. (spec in 2)
 - **D41. Item bodies are GitHub-flavoured Markdown**, stored raw, rendered safely by the UI: no raw HTML (outside
   text can reach bodies), no images for now, references (`@agent`, `thread:<id>`, `#<n>`, SHAs) linked. Subjects,
   option labels and status lines are plain text. A size limit per body. Rendering lives in the UI starter, so an
-  instance can extend it. (spec in 1a, rendering in 1c)
+  instance can extend it. (spec in 1a, rendering in 1d)
 - **D42. Named agents have a handle and a title; sub-agents have a role.** Handle (`em`) for `aw`, ids and
   mentions (written `@em`, amended by D82); title ("Engineering Manager") for the UI; both in `team.toml`. A
   parent reports each sub-agent with its role (builder, analyst, reviewer, tester, researcher, or any other), so
-  status can show what kind of work is running. (spec in 1a)
+  status can show what kind of work is running. (spec in 1a, sub-agent roles in 2)
 
 ## The `aw` CLI (2027-01-01)
 
@@ -212,8 +213,8 @@ From [api.md](api.md); the owner reviewed and agreed to all of them on 2027-01-0
 ## Instance setup and the core source (2027-01-01)
 
 - **D70. `aw init` sets up an instance with a vanilla core** (`pypi:agent-works==<version>`), flags only, every
-  flag with a default, never overwriting a customised file. A basic version is part of slice 1d and sets up this
-  repo's own instance; slice 7 adds the starter catalog and guided setup. ([cli.md](cli.md) 6.16)
+  flag with a default, never overwriting a customised file. A basic version is part of slice 1e and sets up this
+  repo's own instance; slice 8 adds the starter catalog and guided setup. ([cli.md](cli.md) 6.16)
 - **D71. `aw core checkout` switches an instance to a checkout of the core, any time after init**: a clone `aw`
   owns (in the state dir, or at `--path`), an existing clone adopted as it is (`--path` to a clone you already
   have, for example next to your project; `aw` never switches its branch or deletes it), or a worktree of a repo
@@ -222,8 +223,8 @@ From [api.md](api.md); the owner reviewed and agreed to all of them on 2027-01-0
 - **D72. Consumption is always per recipient.** Every item has one `item_recipients` row per recipient with
   `consumed_at` and `consumed_how` (read, done, decided, handled, withdrawn); an item is in someone's inbox exactly
   when their row is open. `items.state` keeps the item's own lifecycle; `items.consumed_at` is dropped.
-- **D73. No second harness adapter on the roadmap.** Packaging and the first public release become slice 9,
-  continuous mode slice 10. The adapter interface stays, so Codex or another harness can be added when needed.
+- **D73. No second harness adapter on the roadmap.** Packaging and the first public release become slice 10,
+  continuous mode slice 11. The adapter interface stays, so Codex or another harness can be added when needed.
 - **D74. `aw core use [<version>]` is the one way to a released version**, from a vanilla instance or from a
   checkout; there is no `aw core release` (it reads as cutting a release) and no `revert` (it reads as git's undo
   of commits). From a checkout it removes a clone `aw` owns, refuses while that has unpushed commits unless
@@ -310,7 +311,7 @@ Agreed by the owner on 2027-01-01; the runner answers come from [research/runner
 - **D90. `author` everywhere**, in every schema and flag (`aw inbox --author`); `from` is gone.
 - **D91. A reused `--key` with a different request is `key_conflict`** (exit 1), in the CLI as in the API.
 - **D92. Memory routes for the UI** are defined now ([api.md](api.md) 4.13: list, show with history, the owner's
-  edit with `If-Match`) and built in 1b.
+  edit with `If-Match`) and built in 1d (the runner's snapshots in 1c).
 - **D93. No memory restriction for untrusted input, for now**: agent-works relies on the harness's own
   prompt-injection defences. Sanitising or isolating outside text is future work, to solve before watchers bring
   in text from untrusted sources (open.md).
@@ -342,7 +343,7 @@ Agreed by the owner on 2027-01-01; the runner answers come from [research/runner
     `aw-sub` whose `--as` is not its own id is denied; a parent's line containing `aw-sub` is denied; anything else
     gets no decision, so the allowlist (`Bash(aw *)`, `Bash(aw-sub *)`) keeps working under `dontAsk`. The check is
     on the text, so compound lines are covered. A `SubagentStart` hook adds "you are sub-agent ae15a2 (builder);
-    use `aw-sub --as ae15a2`" to the sub-agent's context (to verify in 1b).
+    use `aw-sub --as ae15a2`" to the sub-agent's context (to verify in slice 2).
   - `aw-sub` sends `AW-Subagent: <id>`. The service does not verify the id (the hook does); it takes the type from
     its own record of the sub-agents the runner reported, never from the caller. An id it does not know yet gets
     `default` (read, progress) and is attributed `@em (via ae15a2)` without a type; once reported, its type's
@@ -353,3 +354,22 @@ Agreed by the owner on 2027-01-01; the runner answers come from [research/runner
     from the stream, L4 inbound cross-session messages refused, L5 a per-call ticket later.
   - Still open: a script or program the sub-agent runs that calls plain `aw` inside acts as the parent (the hook
     sees only the command line). Closing that needs a per-call ticket or agents under a separate Unix user (open.md).
+
+## Metrics and the slicing of slice 1 (2027-01-02)
+
+- **D100. Metrics are time series**: `metrics` (name, unit, kind, description, source), `metric_series` (a metric
+  plus one set of labels) and `metric_points` (series, `at`, value, recorded_at, recorded_by). Every point has
+  `at`, the time the value is for; `(series, at)` is unique, so writing again replaces it. Built in slice 4.
+- **D101. Slice 1 is "the EM works"**: 1a store, service, CLI basics, inbox, threads, audit, stream; 1b decisions
+  and status; 1c runner and Claude Code adapter; 1d starter UI and `aw open`; 1e process repo, EM role, basic
+  `aw init`. The Operations Manager, to-dos, updates, scheduled messages, `aw-sub` with the hook and sub-agent status,
+  and the near-miss table move to slice 2, "the OM joins"; later slices shift by one. Verticals are built whole.
+  Until slice 2 the EM asks the owner through messages and decisions, and sub-agents are told not to use `aw`.
+- **D102. Every sub-slice ends with the owner trying it**: the pull request says how, and the next sub-slice starts
+  only after the owner has tried it and said so.
+- **D103. API contract tooling comes before slice 1** (slice 0.6): schemas as the single source, the OpenAPI
+  document generated and committed, the semver check (D69) in `just check` and CI against `main`, and the API
+  changelog.
+- **D104. The extension contract waits until before slice 4** (metrics, the first extensions). Nothing in slice 1
+  is an extension.
+

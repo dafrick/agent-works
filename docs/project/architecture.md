@@ -168,7 +168,7 @@ discoverability, output modes, every command); the sketch below is the overview 
   aw team      list | start <@agent> | stop <@agent> | restart <@agent> | wake <@agent>
   aw service   start | stop | restart | status              (usually via systemd)
   aw core      status | sync | checkout [--path d | --worktree-of r] | use [<version>]
-  aw init      [--mode] [--team] [--harness] [--core <v>] [--core-checkout | --core-worktree-of r]   (slice 1d)
+  aw init      [--mode] [--team] [--harness] [--core <v>] [--core-checkout | --core-worktree-of r]   (slice 1e)
   aw open      one-time login link for the UI
   aw starter add ...    aw new <kind> <name>                  (later slices)
 ```
@@ -216,17 +216,25 @@ One SQLite file per instance. Tables and their main columns:
   since                          source   runner | agent        (current = latest row)
   session_tokens (optional)      started_at, ended_at
 
-  metric_values                  scheduled                      retention: consumed items older than
-  -----------------------        -----------------------        a configured age are pruned; events
-  name                           id (pk)                        first, threads with no open items
-  value                          author   -> agents             later. Nothing in the inbox or an
-  recorded_at                    target   -> agents             open decision or to-do is pruned.
-  labels json                    body, link
+  scheduled                      retention: consumed items older than
+  -----------------------        a configured age are pruned; events
+  id (pk)                        first, threads with no open items
+  author   -> agents             later. Nothing in the inbox or an
+  target   -> agents             open decision or to-do is pruned.
+  body, link
                                  due_at, every (rule or null)
                                  thread_id -> threads (null until the first delivery opens one,
                                               unless --thread gave it)
                                  cancelled_at
                                  last_item_id -> items          (the message it last delivered)
+
+  metrics (time series, D100)
+  -----------------------------------------------------------------------------------------------
+  metrics        name (pk) "cycle_time_h", unit, kind gauge|counter, description, source
+  metric_series  id (pk), metric -> metrics, labels (canonical JSON), unique (metric, labels)
+  metric_points  series_id -> metric_series, at (the time the value is for; required), value,
+                 recorded_at, recorded_by; pk (series_id, at): writing a point again replaces it,
+                 so recomputing or backfilling is safe. Roll-ups and point retention: slice 4.
 
   audit  (append-only, D98)
   -----------------------
@@ -350,7 +358,7 @@ From [research/subagent-identity.md](research/subagent-identity.md) (D80, D81, D
 
   The check is on the text, not its shape, so compound lines (`cd x && aw send`) are covered. A `SubagentStart`
   hook adds "you are sub-agent ae15a2 (builder); use `aw-sub --as ae15a2`" to the sub-agent's context, so it
-  need not fail first (to verify in 1b); the first deny's hint teaches it anyway.
+  need not fail first (to verify in slice 2); the first deny's hint teaches it anyway.
 - **L2. A restricted command.** `aw-sub` is its own command tree with only what a sub-agent may ever do: reads,
   its own progress line, and `reply`, `send`, `post` where its type has the grant (cli.md 6.7a). Anything else is
   not in the tree. `aw-sub` sends `AW-Subagent: <id>`; the service looks the id up among the sub-agents the runner

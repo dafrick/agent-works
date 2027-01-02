@@ -2,7 +2,7 @@
 
 The specification of `aw`, the one CLI that named agents and the owner use (principle 3). It refines the command
 sketch in [architecture.md](architecture.md) section 4 and answers what was the open question "exact `aw` command
-names and output" (now D43-D56 in [decisions.md](decisions.md)). When slice 1a turns this into OpenSpec
+names and output" (now D43-D56 in [decisions.md](decisions.md)). When slice 1 (1a-1e) turns this into OpenSpec
 requirements, the spec becomes the source of truth and this file shrinks to the reasons.
 
 Words: MUST, SHOULD and MAY as in RFC 2119. "Agent" means a named agent unless it says sub-agent. Terms are defined
@@ -988,9 +988,9 @@ help[1]:
   - aw phase history
 ```
 
-Examples: `aw phase set stabilize --note "Roadmap slices 1-9 done"`, `aw phase history --json`.
+Examples: `aw phase set stabilize --note "Roadmap slices 1-10 done"`, `aw phase history --json`.
 
-### 6.11 `aw metrics` (slice 3)
+### 6.11 `aw metrics` (slice 4)
 
 ```
 aw metrics [show]
@@ -1110,16 +1110,16 @@ the owner and named agents, like other reads. Example: `aw audit --target i180`.
 
 Marked `since` in the tree only when built; listed here so names are reserved.
 
-- The starter catalog and guided setup for `aw init` (slice 7): `aw init` itself is in slice 1d (6.16); slice 7
+- The starter catalog and guided setup for `aw init` (slice 8): `aw init` itself is in slice 1e (6.16); slice 8
   adds catalog options and the home view of an uninitialised directory that walks through the flags (no prompts).
-- `aw starter list|add <name>|diff <name>` (slice 8): `add` and `diff` with `--dry-run`.
-- `aw new role|watcher|metric <name> [--dry-run]` (slice 8).
-- `aw watcher list|run <name> --once [--dry-run]|test <name>` (slice 4): `run --once --dry-run` prints the events it
+- `aw starter list|add <name>|diff <name>` (slice 9): `add` and `diff` with `--dry-run`.
+- `aw new role|watcher|metric <name> [--dry-run]` (slice 9).
+- `aw watcher list|run <name> --once [--dry-run]|test <name>` (slice 5): `run --once --dry-run` prints the events it
   would emit.
 - `aw setup hook [--harness claude|codex] [--dry-run]` (maybe): AXI's opt-in hook for sessions the runner does not
   manage. Owner sessions without `AW_AGENT` are covered by D56 (section 5).
 
-### 6.16 `aw init` (slice 1d)
+### 6.16 `aw init` (slice 1e)
 
 ```
 aw init [--mode project|continuous] [--team em,om] [--harness claude] [--name <instance>] [--port <n>]

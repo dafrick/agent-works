@@ -2,8 +2,8 @@
 
 The specification of the HTTP API of the agent-works service: the one layer that both the `aw` CLI and the web UI
 use. It refines the "wire format" question in [open.md](open.md) and goes with [cli.md](cli.md), which defines the
-commands, the JSON shapes and the error codes this API serves. When slice 1a turns this into OpenSpec requirements,
-the spec becomes the source of truth and this file shrinks to the reasons.
+commands, the JSON shapes and the error codes this API serves. When slice 1 (1a-1e) turns this into OpenSpec
+requirements, the spec becomes the source of truth and this file shrinks to the reasons.
 
 Words: MUST, SHOULD and MAY as in RFC 2119. Terms are defined in [concepts.md](concepts.md); "agent" means a named
 agent unless it says sub-agent. Written 2027-01-01.
@@ -51,7 +51,7 @@ Out of scope:
 - **A public API promise** beyond the versioned schemas (section 7). There are no third-party API keys, no
   multi-user accounts, no rate limits for strangers.
 - **MCP** (D6): later, if a harness needs it; it would be one more client of this API.
-- Runner internals (session ids, compaction signals, memory snapshots): 1b design. Routes for them are added then,
+- Runner internals (session ids, compaction signals, memory snapshots): 1c design. Routes for them are added then,
   under the same conventions.
 
 ## 2. Transport and conventions
@@ -182,7 +182,7 @@ separate from the core package's version: a core release that does not touch the
   removed, fixed).
 - **Checked, not trusted.** CI generates the OpenAPI document and compares it with the one from the last release
   tag. A breaking difference without a major bump, or any contract difference without at least a minor bump, fails
-  `just check` (a tool such as `oasdiff`; the choice is for 1a). Contract tests (section 8) catch what the
+  `just check` (a tool such as `oasdiff`; the choice is for slice 0.6, D103). Contract tests (section 8) catch what the
   document cannot.
 - `GET /api/v1/meta` (**new**, schema `aw.meta/1`) says what is served: `{api_version, majors: [1], core_version,
   min_client, instance, port, project: {repo_url}}`. The UI reads it at start (section 7.3).
@@ -358,7 +358,7 @@ and "author" are the item's (D84). "socket" means the route exists on the unix s
 | `GET /api/v1/phase` | `aw phase show` | O A W | `aw.phase.show/1` |
 | `PUT /api/v1/phase` | `aw phase set` | O A | `aw.phase.set/1` |
 | `GET /api/v1/phase/history` | `aw phase history` | O A W | `aw.phase.history/1` |
-| `GET /api/v1/metrics` | `aw metrics show` (slice 3) | O A W | `aw.metrics.show/1` |
+| `GET /api/v1/metrics` | `aw metrics show` (slice 4) | O A W | `aw.metrics.show/1` |
 | `GET /api/v1/metrics/{name}` | `aw metrics show <name>` | O A W | `aw.metrics.show/1` |
 | `POST /api/v1/metrics/{name}/values` | `aw metrics record` | O A W | `aw.metrics.record/1` |
 | `GET /api/v1/team` | `aw team list` | O A W | `aw.team.list/1` |
@@ -372,9 +372,9 @@ and "author" are the item's (D84). "socket" means the route exists on the unix s
 | `POST /api/v1/ui/login-links` | `aw open` (new) | O, socket | `aw.open/1` (new) |
 | `POST /api/v1/ui/sessions/revoke` | `aw open --revoke-all` (new) | O, socket | `aw.open.revoke/1` (new) |
 | `GET /login?t=` | (browser) | TCP only | redirect |
-| `GET /api/v1/agents/{agent}/memory` | (UI; 1b) | O | `aw.memory.list/1` |
-| `GET /api/v1/agents/{agent}/memory/{name}` | (UI; 1b) | O | `aw.memory.show/1` |
-| `PUT /api/v1/agents/{agent}/memory/{name}` | (UI; 1b) | O (`If-Match`) | `aw.memory.edit/1` |
+| `GET /api/v1/agents/{agent}/memory` | (UI; 1d) | O | `aw.memory.list/1` |
+| `GET /api/v1/agents/{agent}/memory/{name}` | (UI; 1d) | O | `aw.memory.show/1` |
+| `PUT /api/v1/agents/{agent}/memory/{name}` | (UI; 1d) | O (`If-Match`) | `aw.memory.edit/1` |
 | `GET /api/v1/audit` | `aw audit list` | O A | `aw.audit.list/1` |
 | `GET /api/v1/openapi.json` | (none) | O A W | OpenAPI 3.1 |
 
@@ -533,7 +533,7 @@ Errors: `bad_time` (with both readings for a DST gap), `missing_arg` (owner with
 - `GET /phase`: `{name, since, note}`. `PUT /phase` body `{name, note?}`: same phase again is a no-op. Returns
   `{name, since, note, previous, noop}`. `GET /phase/history`: `{total, shown, next_cursor, items: [{name,
   started_at, note}]}`.
-- Metrics (slice 3): `GET /metrics` gives `{items: [{name, value, recorded_at, trend: [..7 values]}]}`; `GET
+- Metrics (slice 4): `GET /metrics` gives `{items: [{name, value, recorded_at, trend: [..7 values]}]}`; `GET
   /metrics/{name}?since=<when>` the series; `POST /metrics/{name}/values` body `{value, labels?}` with
   `Idempotency-Key`. Unknown names are `not_found` with `valid`.
 
@@ -561,7 +561,7 @@ CLI-only, because they act on systemd or uv and must work with the service down 
 
 The UI may read `/service` and `/core` and show drift ("0.1.0 + 2 local commits"); it cannot start the service.
 
-### 4.13 Memory (D92; built in 1b)
+### 4.13 Memory (D92; built in 1d)
 
 - `GET /agents/{agent}/memory`: `{index, items: [{name, description, type, updated_at, versions}]}` from the memory
   provider's snapshot; `index` is the agent's `MEMORY.md`.
@@ -604,7 +604,7 @@ data: {"type": "item.created", "id": "i231", "kind": "decision", "thread": "t42"
 | `schedule.changed` | `id, change` | added, cancelled, delivered, moved to next due |
 | `phase.changed` | `name` | phase set |
 | `team.changed` | `agent, runner` | runner started, stopped, restarted |
-| `metric.recorded` | `name` | slice 3 |
+| `metric.recorded` | `name` | slice 4 |
 | `agent.wake` | `agent, reason` | `team wake`; see 5.2 |
 | `reset` | | the backlog cannot cover `Last-Event-ID`: refetch everything |
 

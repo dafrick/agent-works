@@ -121,8 +121,9 @@ No tokens are carried in an agent's context. Identity comes from where `aw` runs
      v
   WHICH AGENT?
      AW_AGENT set (by the runner)        -> acting as that named agent, @<handle>
-       and AW_SUBAGENT set (by the hook) -> acting as its sub-agent @<handle>/<label>, with the
-                                            grants of AW_SUBAGENT_TYPE from team.toml (D81)
+       run as `aw-sub --as <id>`         -> acting as its sub-agent @<handle>/<label>; the service
+                                            takes the type from its own record and applies its
+                                            grants from team.toml (D81, D99)
      not set                             -> acting as the owner, @owner
      |
      v
@@ -131,11 +132,12 @@ No tokens are carried in an agent's context. Identity comes from where `aw` runs
 
 - The runner starts the harness with `AW_INSTANCE` and `AW_AGENT` in its environment. They survive compaction
   because they are not in the context.
-- Sub-agents inherit the environment, so on their own `aw` sees them as their parent. In Claude Code the runner's
-  `PreToolUse` hook marks every command a sub-agent runs with `AW_SUBAGENT=<agent_id>` and
-  `AW_SUBAGENT_TYPE=<type>` (D80, section 6); `aw` passes both to the service as headers, and the service applies
-  that type's grants. The marks are set per tool call by the harness side and never appear in the model's context.
-  Harnesses without such a hook stay prompt-enforced: there a sub-agent acts as its parent.
+- Sub-agents inherit the environment, so on their own `aw` sees them as their parent. A sub-agent uses a separate
+  command instead, `aw-sub --as <id> <command>`, with only what a sub-agent may ever do (D99, cli.md 6.7a). `aw-sub`
+  sends the id to the service as a header; the service takes the type from its own record of the sub-agents the
+  runner reported and applies that type's grants. In Claude Code the runner's `PreToolUse` hook denies a
+  sub-agent's plain `aw` and an `aw-sub --as` with an id that is not its own. Harnesses without such a hook stay
+  prompt-enforced: the team prompt tells sub-agents to use `aw-sub`, and the service behaves the same.
 - Handles are written `@em` in output, docs and bodies and accepted bare as input (D82); env vars, header values,
   `team.toml` keys and file and unit names stay bare (`AW_AGENT=em`).
 - Several instances on one machine never meet: each has its own socket, port, store and units.
@@ -256,8 +258,9 @@ then moves its `due_at` to the next time):
 Consumption is always per recipient, in `item_recipients` (D72). `items.state` is the item's own lifecycle, which
 the owner's queues and thread views show; changing it and closing the recipient rows happen in one transaction.
 Only the recipient answers a decision or completes a to-do (D84). A sub-agent's granted write (D81) is stored with
-the parent as `author` and `data.via = {label, type}` (the harness agent id when there is no label); a sub-agent
-never consumes. Handles are stored bare, as in `team.toml`; the API and the CLI show them as `@em` (D82).
+the parent as `author` and `data.via = {label, type}` (the harness agent id when there is no label; the type only
+once the runner has reported the sub-agent, D99); a sub-agent never consumes. Handles are stored bare, as in
+`team.toml`; the API and the CLI show them as `@em` (D82).
 
 ## 6. The runner
 
@@ -334,14 +337,26 @@ one at a time per agent: never two resumes of one session at once.
 
 ### Sub-agents
 
-From [research/subagent-identity.md](research/subagent-identity.md) (D80, D81). In Claude Code:
+From [research/subagent-identity.md](research/subagent-identity.md) (D80, D81, D99). In Claude Code:
 
-- **L1. Mark.** The runner installs a `PreToolUse` hook, matcher `Bash|Monitor`, through `--settings`. When the
-  hook input has `agent_id` (a sub-agent's call), it rewrites the command with `updatedInput` to
-  `AW_SUBAGENT=<agent_id> AW_SUBAGENT_TYPE=<agent_type> <command>`. Anything the command starts inherits the mark.
-- **L2. Deny early.** In the same hook, a sub-agent's command that plainly calls an `aw` write its type is not
-  granted gets `permissionDecision: "deny"` with the hint "report to your parent; it posts for you", before it
-  runs. L1 catches what the text match misses; `aw` and the service check the grants again.
+- **L1. Allow or deny.** The runner installs a `PreToolUse` hook, matcher `Bash|Monitor`, through `--settings`. It
+  never rewrites a command; it decides only from the command text and the real `agent_id` in the hook input:
+  - a sub-agent's line (it has `agent_id`) containing the word `aw`: deny, with the hint "use
+    `aw-sub --as ae15a2 ...`";
+  - a sub-agent's `aw-sub` line whose `--as` is not its own id: deny;
+  - a parent's line (no `agent_id`) containing `aw-sub`: deny;
+  - anything else: no decision, so the normal permission rules apply and the allowlist (`Bash(aw *)`,
+    `Bash(aw-sub *)`) keeps working under `dontAsk`.
+
+  The check is on the text, not its shape, so compound lines (`cd x && aw send`) are covered. A `SubagentStart`
+  hook adds "you are sub-agent ae15a2 (builder); use `aw-sub --as ae15a2`" to the sub-agent's context, so it
+  need not fail first (to verify in 1b); the first deny's hint teaches it anyway.
+- **L2. A restricted command.** `aw-sub` is its own command tree with only what a sub-agent may ever do: reads,
+  its own progress line, and `reply`, `send`, `post` where its type has the grant (cli.md 6.7a). Anything else is
+  not in the tree. `aw-sub` sends `AW-Subagent: <id>`; the service looks the id up among the sub-agents the runner
+  reported (L3) and takes the type from that record, never from the caller. An id it does not know yet (the
+  runner's report can lag the first call) gets the `default` grants and is attributed without a type; once the
+  runner reports it, its type's grants apply.
 - **L3. Status from the stream.** The stream reader maps `system/task_started` (with the Agent `tool_use` input's
   `subagent_type`) to a sub-agent entry and `system/task_notification` (`completed`, `failed`, `stopped`) to its
   end, and closes any entry still open at the end of a run. `aw status sub` stays for labels, progress and
@@ -349,9 +364,10 @@ From [research/subagent-identity.md](research/subagent-identity.md) (D80, D81). 
 - **L4. Close the side channels.** The runner's settings refuse inbound cross-session messages
   (`crossSessionInbound: "refuse"`) and leave agent teams off.
 
-L1 is fail-open: a call that does not go through the hooked tools runs as the parent. A fail-closed per-call ticket
-is the later step, when a second harness or an MCP server makes that matter. Harnesses without such hooks stay
-prompt-enforced.
+The service does not verify ids: the hook is the check that `--as` is the caller's own id. L1 is fail-open: a call
+that does not go through the hooked tools runs as the parent, and so does a script or program the sub-agent runs
+that calls plain `aw` inside (the hook sees only the command line). **L5**, a fail-closed per-call ticket, or agents
+under a separate Unix user, is the later step (open.md). Harnesses without such hooks stay prompt-enforced.
 
 The grants per kind of sub-agent are in `team.toml`, set per instance by the owner and tuned by the OM:
 
@@ -397,8 +413,8 @@ Only steps 4 and parts of 1–2 depend on the harness. Each adapter is a small P
       resume(session_id, prompt, env, cwd)          -> Run
       Run.events()   -> iterator of: text | tool_use | compacted | usage | subagent_started |
                         subagent_done | done(session_id)
-      install_hooks(agent_dir)                      # e.g. Claude Code SessionStart/PreCompact/PreToolUse
-      capabilities   -> {mark_subagent_calls, subagent_events}   # optional; aw only reads AW_SUBAGENT
+      install_hooks(agent_dir)                      # e.g. Claude Code SessionStart/PreCompact/PreToolUse/SubagentStart
+      capabilities   -> {subagent_hooks, subagent_events}   # optional; aw-sub works without them
 ```
 
 First adapter: Claude Code (`claude -p --output-format stream-json`, `--resume`, `--append-system-prompt-file`).

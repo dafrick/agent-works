@@ -255,7 +255,8 @@ From [research/subagent-identity.md](research/subagent-identity.md) and the revi
   granted; `aw` and the service then apply the sub-agent's grants (D81). The runner derives sub-agent status from
   the stream (`task_started`, `task_notification`); `aw status sub` stays for labels and results. The runner's
   settings refuse inbound cross-session messages. Harnesses without such hooks stay prompt-enforced. A fail-closed
-  per-call ticket is the later step.
+  per-call ticket is the later step. (amended by D99: no rewrite; the hook only allows or denies, and sub-agents
+  use `aw-sub`)
 - **D81. Sub-agent rights come from the kind of sub-agent** (the hook's `agent_type`), set per instance in
   `team.toml` (`[agents.em.subagents]`, for example `default = ["read", "progress"]`, `builder = ["read",
   "progress", "reply"]`, `fork = ["read", "progress", "reply", "send", "post"]`), never carried in context. `read`:
@@ -265,7 +266,9 @@ From [research/subagent-identity.md](research/subagent-identity.md) and the revi
   sub-agent: answering decisions, completing to-dos, consuming the parent's inbox, team, service and core
   operations, `init`, `open`. `post` reaches the owner, so it is in no default except `fork`; the owner decides per
   instance (a caveat to principle 5), and the Operations Manager tunes grants (principle 4). Without a hook the
-  sub-agent looks like its parent and the rule is prompt-enforced. The goal is to empower delegation.
+  sub-agent looks like its parent and the rule is prompt-enforced. The goal is to empower delegation. (amended by
+  D99: the service takes the type from its own record of the sub-agents the runner reported, never from the caller;
+  an id it does not know yet gets `default`)
 - **D82. Handles are written `@em`** everywhere a person or agent reads or writes one: CLI output in all three
   modes (JSON values included: `"author": "@em"`), help, examples, docs, bodies (mentions, D41) and the UI. The
   owner is `@owner`; a sub-agent is `@em/ae15a2` (labels are unique only within the parent). The bare form `em` is
@@ -323,3 +326,30 @@ Agreed by the owner on 2027-01-01; the runner answers come from [research/runner
   and `channel`, action, target ids, reason, result), no message bodies, committed with the write, not pruned with
   items, kept 1 year by default; read with `aw audit list`. Status history, a transcript archive and an `observe`
   grant come later (open.md).
+
+## Sub-agent command (2027-01-02)
+
+- **D99. Sub-agents use a separate restricted command, `aw-sub`; the hook only allows or denies, never rewrites**
+  (amends D80, D81). The spike ([research/runner-spikes.md](research/runner-spikes.md) 3) showed that rewriting a
+  command to prefix `AW_SUBAGENT=...` breaks the allowlist under `dontAsk` and leaves compound lines
+  (`cd x && aw send`) unmarked; the owner rejected rewrites as not solid.
+  - `aw-sub --as <id> <command>` holds only what a sub-agent may ever do: reads, its own progress line
+    (`aw-sub --as ae15a2 status progress <text>`), and `reply`, `send`, `post` where its type has the grant (D81).
+    It has its own short help, written for sub-agents. Anything else is not in the tree: `unknown_command`, exit 2,
+    hint "report to your parent; it does that". `<id>` is the harness agent id or its label (`ae15a2`, D85).
+  - The Claude Code `PreToolUse` hook (`Bash|Monitor`) decides only from the command text and the real `agent_id`:
+    a sub-agent's line containing the word `aw` is denied (hint "use `aw-sub --as ae15a2 ...`"); a sub-agent's
+    `aw-sub` whose `--as` is not its own id is denied; a parent's line containing `aw-sub` is denied; anything else
+    gets no decision, so the allowlist (`Bash(aw *)`, `Bash(aw-sub *)`) keeps working under `dontAsk`. The check is
+    on the text, so compound lines are covered. A `SubagentStart` hook adds "you are sub-agent ae15a2 (builder);
+    use `aw-sub --as ae15a2`" to the sub-agent's context (to verify in 1b).
+  - `aw-sub` sends `AW-Subagent: <id>`. The service does not verify the id (the hook does); it takes the type from
+    its own record of the sub-agents the runner reported, never from the caller. An id it does not know yet gets
+    `default` (read, progress) and is attributed `@em (via ae15a2)` without a type; once reported, its type's
+    grants apply. An unknown id never errors. Attribution is otherwise unchanged: "@em (via ae15a2, builder)".
+  - `AW_SUBAGENT`, `AW_SUBAGENT_TYPE` and `AW-Subagent-Type` are gone. Harnesses without hooks: the team prompt
+    tells sub-agents to use `aw-sub`; the service behaves the same.
+  - Layers: L1 the hook allows or denies by text and `agent_id`, L2 `aw-sub`'s restricted tree, L3 sub-agent status
+    from the stream, L4 inbound cross-session messages refused, L5 a per-call ticket later.
+  - Still open: a script or program the sub-agent runs that calls plain `aw` inside acts as the parent (the hook
+    sees only the command line). Closing that needs a per-call ticket or agents under a separate Unix user (open.md).

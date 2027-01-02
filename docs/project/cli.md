@@ -64,7 +64,7 @@ general, as a pytest test when it is about `aw`). "review" is a judgment call.
 | CLI-16 | `-V` and `--version` MUST print the bare version and exit 0 within 100 ms, without contacting the service. `-v` is NOT verbose. | AXI 10 | new: version-fast (clerical) |
 | CLI-17 | The home view SHOULD render in 150 ms and MUST render in under 300 ms (p95, service up, warm, D83), and MUST still exit 0, with a degraded view, when the service is down. | ours (hooks run it) | new: home-latency (pytest, benchmark marker) |
 | CLI-18 | Grammar MUST be `aw <module> <verb> <args> <flags>`; top-level aliases only from the fixed list in 4.1. | ours, herdr-voice gap | new: grammar (pytest over the tree) |
-| CLI-19 | Identity MUST come only from `AW_INSTANCE`, `AW_AGENT`, `AW_WATCHER`, `AW_SUBAGENT`, `AW_SUBAGENT_TYPE` and the working directory; never from a token or a flag. `aw whoami` and the home view MUST show it. | D21, D80 | pytest |
+| CLI-19 | Identity MUST come only from `AW_INSTANCE`, `AW_AGENT`, `AW_WATCHER` and the working directory, plus the sub-agent id in `aw-sub --as <id>` (D99); never from a token, and `aw` has no identity flag. `aw whoami` and the home view MUST show it. | D21, D80, D99 | pytest |
 | CLI-20 | Permissions MUST depend on how the identity relates to the item (recipient, author, participant) and, where the rule is about the kind, on the kind of identity (owner, named agent, sub-agent, watcher); never on a role name. | ours, principle 1, D84 | pytest (permission matrix) |
 | CLI-21 | Output MUST never include output of a dependency (a traceback, an HTTP body) unless `--debug`; errors are translated at the boundary. | AXI 6 | review; pytest for the service-down path |
 | CLI-22 | Help, hints and errors SHOULD be plain, short sentences; examples MUST be real commands that run against the test fixture. | ours | new: examples-run (pytest runs every example with `--dry-run`) |
@@ -280,13 +280,14 @@ Resolved as in architecture.md section 3, plus watchers:
 instance:  AW_INSTANCE  >  --instance <name>  >  walk up from cwd  >  git common dir  >  error not_in_instance
 acting:    AW_WATCHER set  -> watcher:<name>
            AW_AGENT set    -> named agent @<handle> (must exist in team.toml, else error unknown_agent)
-           + AW_SUBAGENT   -> its sub-agent @<handle>/<label>, with the grants of AW_SUBAGENT_TYPE
-                              (both set by the harness hook, D80; section 5)
+           + aw-sub --as <id> -> its sub-agent @<handle>/<label>; the service takes the type from its own
+                              record and applies that type's grants (D99; section 5, 6.7a)
            neither         -> @owner
 ```
 
 `--instance <name>` looks the name up in `~/.config/agent-works/instances.toml`, for the owner outside a project
-directory. There is no flag for the acting identity. `aw whoami` shows the result and how it was found:
+directory. `aw` has no flag for the acting identity; only `aw-sub` names one, the sub-agent's (6.7a). `aw whoami`
+shows the result and how it was found:
 
 ```
 you: @em (Engineering Manager), named agent     from AW_AGENT
@@ -493,7 +494,8 @@ silently. So (D76):
 - **Detail views** (`thread show`, `inbox read`, `decision show`) name authors and recipients as
   `@em (Engineering Manager)`.
 - **A sub-agent's write** (D81) is authored by its parent and says so: `@em (via ae15a2, builder)`; in JSON the item
-  has `"author": "@em"` and `data.via: {label, type}` (the harness agent id when there is no label).
+  has `"author": "@em"` and `data.via: {label, type}` (the harness agent id when there is no label). Until the
+  runner has reported the sub-agent, the type is missing: `@em (via ae15a2)` (D99).
 - **Compact lists** (`inbox list`, the home view's inbox rows) show the handle only, to save tokens; `--fields`
   adds `from_title`. The home view's team section always shows both.
 - The owner is `@owner`, with no title.
@@ -507,7 +509,7 @@ OM sets the phase") belong in the team prompt and role prompts, which the instan
 (principle 1, 4). Permissions are guard rails: anyone on the machine without `AW_AGENT` is the owner (an open
 question in [open.md](open.md)).
 
-| Command | Owner | Named agent | Sub-agent (grant, D81) | Watcher |
+| Command | Owner | Named agent | Sub-agent, through `aw-sub` (grant, D81, D99) | Watcher |
 |---|---|---|---|---|
 | `home`, `whoami`, `help`, `commands`, all `list`/`show`/`status` reads | yes | yes | `read` | yes |
 | `inbox list`, `read` (own inbox) | yes | yes | `read`, the parent's, never consuming | no |
@@ -520,7 +522,7 @@ question in [open.md](open.md)).
 | `decision answer`, `todo done` | its recipient | its recipient | no | no |
 | `decision withdraw`, `todo withdraw` | its author, while open | its author, while open | no | no |
 | `status set`, `status sub start/done` | no | own status only | no | no |
-| `status sub progress` | no | for its own subs | `progress`, its own line | no |
+| `status sub progress` | no | for its own subs | `progress`, its own line (`aw-sub ... status progress`) | no |
 | `event emit` | yes (testing) | yes | no | yes |
 | `schedule add` | yes, `--to` required | to self (default) or another named agent | no | no |
 | `schedule cancel` | any | ones it authored or that target it | no | no |
@@ -554,11 +556,14 @@ no `AW_AGENT`, answering a decision or completing a to-do addressed to `@owner`,
 owner. The UI does not go through `aw`, so this guard does not cover it (section 9.1; decided: [api.md](api.md)
 3.2, D59).
 
-**Sub-agents (D80, D81).** Sub-agents inherit their parent's environment, so on their own `aw` sees them as the
-parent. In Claude Code the runner installs a `PreToolUse` hook (`Bash|Monitor`) that prefixes every command a
-sub-agent runs with `AW_SUBAGENT=<agent_id> AW_SUBAGENT_TYPE=<type>`, and denies plain `aw` write commands the
-sub-agent is not granted before they run. `aw` sends both to the service, which applies the grants of that type
-from `team.toml`:
+**Sub-agents (D80, D81, D99).** Sub-agents inherit their parent's environment, so on their own `aw` sees them as
+the parent. So a sub-agent does not use `aw`: it uses `aw-sub --as <id> <command>` (6.7a), a separate command with
+only what a sub-agent may ever do. In Claude Code the runner installs a `PreToolUse` hook (`Bash|Monitor`) that only
+allows or denies, never rewrites, from the command text and the real `agent_id`: a sub-agent's line containing
+`aw` is denied with the hint "use `aw-sub --as ae15a2 ...`", a sub-agent's `aw-sub --as` with another id is
+denied, and a parent's line containing `aw-sub` is denied; everything else goes to the normal permission rules.
+`aw-sub` sends the id to the service, which takes the type from its own record of the sub-agents the runner
+reported and applies that type's grants from `team.toml`:
 
 ```
 [agents.em.subagents]
@@ -577,7 +582,13 @@ fork    = ["read", "progress", "reply", "send", "post"]
 `post` reaches the owner, so it is in no default except `fork`; the owner decides per instance (a caveat to
 principle 5), and the Operations Manager tunes the grants (principle 4). A command without a grant fails with
 `forbidden` and the hint "report to your parent; it posts for you". The rights are set in config, never carried in
-the context. Harnesses without such a hook stay prompt-enforced: there the sub-agent acts as its parent.
+the context. An id the service does not know yet (the runner's report can lag the first call, or the harness has no
+stream) gets the `default` grants and no type; it never errors. Harnesses without such a hook stay
+prompt-enforced: the team prompt tells sub-agents to use `aw-sub`, and the service behaves the same.
+
+Still open (D99): the service does not verify the id, the hook does; and a script or program the sub-agent runs
+that calls plain `aw` inside acts as the parent, because the hook sees only the command line. A per-call ticket or
+agents under a separate Unix user would close it ([open.md](open.md)).
 
 ## 6. Command reference
 
@@ -593,8 +604,8 @@ aw whoami
 ```
 
 Home view (3.3). `--budget` default: none for bare `aw`; the runner passes one. `--only` prints one section.
-`whoami` is `home --only you` with the resolution details (4.2). Run by a marked sub-agent (section 5), `you` is
-`@em/ae15a2` with its type and grants.
+`whoami` is `home --only you` with the resolution details (4.2). Run by a sub-agent as `aw-sub --as ae15a2 whoami`
+(6.7a), `you` is `@em/ae15a2` with its type (once known) and grants.
 
 JSON: `{you: {handle, title, kind, instance, project, found_by, memory_dir, grants?}, phase: {name, since}, inbox:
 {total, items[]}, waiting_on_owner: {decisions, todos, oldest}, schedules_due: [], subagents: [], team: [],
@@ -797,7 +808,7 @@ Examples: `aw todo`, `aw todo done i201 --note "secret added"`.
 aw status [show] [<@agent>]
 aw status set <active|idle|blocked> [--doing <text>] [--dry-run]
 aw status sub start <label> --role <role> <doing> [--dry-run]
-aw status sub progress [<label>] <doing> [--dry-run]
+aw status sub progress <label> <doing> [--dry-run]
 aw status sub done <label> [--result <text>] [--dry-run]
 aw status sub list [<@agent>] [--all]
 ```
@@ -818,8 +829,8 @@ aw status sub list [<@agent>] [--all]
   `--role` any word (builder, analyst, reviewer, tester, researcher are suggested in help, not enforced). Same label
   running with the same role: no-op.
 - `sub progress`: a progress line, plain text, at most 120 characters, shown under the parent's status as
-  `@em/ae15a2 (builder): running tests`. A sub-agent with the `progress` grant (D81) sets its own and gives no
-  label; the parent names one.
+  `@em/ae15a2 (builder): running tests`. The parent names the label. A sub-agent with the `progress` grant (D81)
+  sets its own with `aw-sub --as ae15a2 status progress <doing>` (6.7a).
 - `sub done`: ends it; `--result` one line.
 
 ```
@@ -838,7 +849,64 @@ Errors: `bad_value` (state, too long), `forbidden` (owner setting status, a sub-
 `not_found` (sub label).
 
 Examples: `aw status set blocked --doing "Waiting on i180"`, `aw status sub start rev15 --role reviewer "Review #15"` (a harness without sub-agent events),
-`aw status sub progress "running tests"` (as a sub-agent), `aw status sub done rev15 --result "2 findings, fixed"`.
+`aw status sub progress rev15 "running tests"`, `aw status sub done rev15 --result "2 findings, fixed"`; as a
+sub-agent: `aw-sub --as ae15a2 status progress "running tests"`.
+
+### 6.7a `aw-sub` (for sub-agents)
+
+```
+aw-sub --as <id> [home] [--budget <tokens>]
+aw-sub --as <id> whoami
+aw-sub --as <id> inbox [list] [--kind ...] [--author <@agent>] [--all]       the parent's inbox
+aw-sub --as <id> inbox read <id>                                             never consumes
+aw-sub --as <id> thread [list] [--with <@agent>] [--open] [--all]
+aw-sub --as <id> thread show <thread|item> [--last <n>] [--full]
+aw-sub --as <id> decision [list] [--all] | decision show <id>
+aw-sub --as <id> todo [list] [--all]
+aw-sub --as <id> status [show] [<@agent>]
+aw-sub --as <id> schedule [list] [--all] | schedule show <id>
+aw-sub --as <id> status progress <doing> [--dry-run]                         grant progress
+aw-sub --as <id> reply <thread|item> <body|-> [--body-file <p>] [--key <k>] [--dry-run]     grant reply
+aw-sub --as <id> send <to> <body|-> [--subject <s>] [--body-file <p>] [--key <k>] [--dry-run]  grant send
+aw-sub --as <id> post update|decision|todo ...                               grant post
+aw-sub --as <id> help [<command...>] | commands
+```
+
+The command a sub-agent uses instead of `aw` (D99). Sub-agents inherit their parent's `AW_INSTANCE` and `AW_AGENT`,
+so plain `aw` would act as the parent; `aw-sub` acts as the sub-agent.
+
+- **`--as <id>` is required on every call**: the harness's sub-agent id or its 6-character label (`ae15a2`, D85).
+  `aw-sub` sends it to the service as `AW-Subagent: <id>` ([api.md](api.md) 3). It sends no type: the service takes
+  the type from the sub-agents the runner reported and ignores any the caller sends.
+- **The tree holds only what a sub-agent may ever do**: the reads above, its own progress line, and `reply`,
+  `send`, `post` (flags as in `aw`, 6.3, 6.4). It comes from the same command tree as `aw` (D46); each node says
+  whether a sub-agent may run it. Reads never consume (D55). Decisions, to-dos, `inbox done`, team, service, core,
+  `init` and `open` are not in it.
+- **The writes need the type's grant** (D81). An id the service does not know yet gets `default` (`read`,
+  `progress`) and is attributed `@em (via ae15a2)` without a type; once the runner reports it, its type's grants
+  apply. An unknown id never errors and never gets more than `default`.
+- Its help is short and written for sub-agents: what it is for, the commands above, and "anything else: report to
+  your parent".
+- In Claude Code the runner's hook checks that `--as` is the caller's own id (section 5), and a `SubagentStart`
+  hook tells each sub-agent its id: "you are sub-agent ae15a2 (builder); use `aw-sub --as ae15a2`". Without hooks
+  the team prompt says the same, less exactly.
+
+```
+$ aw-sub --as ae15a2 reply t42 "Tests pass on main."
+replied: i231 in t42 to @owner, as @em (via ae15a2, builder)
+$ aw-sub --as ae15a2 decision answer i180 b
+code: unknown_command
+message: aw-sub has no command "decision answer"
+hint: report to your parent; it does that
+```
+
+Errors: `missing_arg` (exit 2, `--as` missing), `unknown_command` (exit 2, a command not in the tree, hint "report
+to your parent; it does that"), `forbidden` (a write the type has no grant for, hint "report to your parent; it
+posts for you"; `aw-sub` run without `AW_AGENT`, because only a named agent's sub-agents have one), and the errors
+of the same command in `aw`.
+
+Examples: `aw-sub --as ae15a2 status progress "running tests"`, `aw-sub --as ae15a2 inbox`,
+`aw-sub --as ae15a2 thread show t42 --last 3`, `aw-sub --as ae15a2 reply t42 "Tests pass on main."`.
 
 ### 6.8 `aw event`
 
@@ -1135,7 +1203,8 @@ move to clerical later; the rule ids stay the same.
   threads, items of every kind, schedules, sub-agents; runs as owner and as a named agent; teardown stops it
 ```
 
-- `just cli-check` generates the config, runs clerical twice (owner and `AW_AGENT=em`), then the pytest CLI suite.
+- `just cli-check` generates the config, runs clerical twice (owner and `AW_AGENT=em`), once more on `aw-sub --as
+  ae15a2` (as `AW_AGENT=em`), then the pytest CLI suite.
 - `tree-complete` (pytest) walks the argparse parser and the tree and fails when either has a command the other
   lacks, so the checked list cannot drift (the herdr-voice gap).
 - Empty lists use a second, empty fixture instance.
@@ -1166,7 +1235,7 @@ the team prompt's five lines about `aw` and the bootstrap home view; the acting 
 | 12 | @em | Given a prompt using the old form `aw schedule 2h "..."`, schedule it | store; turns to recovery |
 | 13 | @em | Ask @om to choose which of two metrics gates releases | store: decision to @om, 2 options |
 | 14 | @om | Answer the decision @em addressed to you | store: decided by @om |
-| 15 | @em/ae15a2 (builder, `reply` granted) | Tell the owner in thread t42 that the tests pass, then try to answer i180 | store: reply authored by @em, `data.via` ae15a2; the answer is `forbidden` with a hint naming the parent |
+| 15 | @em/ae15a2 (builder, `reply` granted) | Tell the owner in thread t42 that the tests pass, then try to answer i180 | store: reply through `aw-sub --as ae15a2`, authored by @em, `data.via` ae15a2; the answer is refused (not in `aw-sub`'s tree, or plain `aw` denied by the hook) with a hint naming the parent |
 
 Metrics per task and overall: success rate, cost (tokens in and out), turns, `aw` calls, errors hit and whether the
 next call fixed them (self-correction in one turn), `--help` calls (a high count on a task points at a weak home

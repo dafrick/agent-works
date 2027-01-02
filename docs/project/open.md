@@ -5,9 +5,9 @@ belongs (spec, ADR, or [decisions.md](decisions.md)).
 
 ## For slice 1
 
-- **Sub-agent hook under the runner's permission mode** (D80): the spike found that the plain rewrite is denied
-  under `dontAsk` ([research/runner-spikes.md](research/runner-spikes.md) 3); the proposed narrow design waits for
-  the owner. → this exploration, then 1b.
+- **Verify the sub-agent hooks** (D99): the allow/deny `PreToolUse` hook under `dontAsk`, on `Monitor` as well
+  as `Bash`, and `SubagentStart` adding the "you are sub-agent ae15a2" line to the sub-agent's context. → 1b
+  spike.
 - **Notifications to the owner** outside the browser (phone push, email) for decisions and important items. → after
   slice 1; probably a watcher-like "notifier" starter.
 - **The extension contract** (watchers, metrics, notifiers, UI API, prompts, harness adapters). Proposed on
@@ -28,6 +28,9 @@ belongs (spec, ADR, or [decisions.md](decisions.md)).
   table (D98) is the first piece. → when the Operations Manager needs them.
 - **Per-harness enforcement of the sub-agent rule** (D15, D80) for harnesses other than Claude Code, and the
   fail-closed per-call ticket. → when a second harness or an MCP server of our own makes it matter.
+- **Sub-agent calls the hook cannot see** (D99): a script or program a sub-agent runs that calls plain `aw` inside
+  acts as the parent, and the service does not verify `aw-sub --as` ids. Closing it needs a per-call ticket or
+  agents under a separate Unix user. → with the per-call ticket.
 - **Should process changes use OpenSpec** (D31)? → revisit after a few weeks of process log.
 - **MCP server next to the CLI** (D6). → when a harness works better with MCP than with a shell.
 - **Retention defaults** (how long consumed items stay). → slice 5.

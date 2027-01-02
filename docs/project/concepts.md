@@ -39,13 +39,15 @@ The vocabulary of agent-works. [architecture.md](architecture.md) says how each 
   (D81): by default it reads and reports its own progress; a type may be granted replying, sending or posting, and
   then writes on its parent's behalf, always shown as "@em (via ae15a2, builder)". It never answers decisions,
   completes to-dos or consumes its parent's inbox. Its status comes from the harness where it reports sub-agents,
-  otherwise from its parent. Claude Code enforces this through a hook (D80); other harnesses through the prompt.
+  otherwise from its parent. It uses its own restricted command, `aw-sub --as ae15a2 <command>`, not `aw` (D99).
+  Claude Code enforces this through a hook that allows or denies its commands (D80); other harnesses through the
+  prompt.
 - **Team**: the set of named agents of one instance. The smallest team is EM + OM; both are mandatory.
 
 ## Roles and prompts
 
 - **Team prompt** (`team.md`): rules every named agent follows, for example principle 7 (state lives where it
-  belongs), how to use `aw`, how to report sub-agent status.
+  belongs), how to use `aw`, how to report sub-agent status, and that sub-agents use `aw-sub`.
 - **Role prompt** (`roles/<name>.md`): what this agent is for, what it owns, how it works.
 - The runner joins them into the agent's **system prompt**, per agent: no agent sees another agent's role. Roles never
   go in `CLAUDE.md` or `AGENTS.md`, which every agent in the directory would load.

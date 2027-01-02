@@ -205,7 +205,8 @@ Two listeners, two rules. Identity decides permissions (section 3.3); nothing el
   peer uid == service uid (SO_PEERCRED)           Host and Origin checks
   AW-Watcher: <name>  -> watcher:<name>           valid aw_session_<instance> cookie  -> owner
   AW-Agent: <handle>  -> named agent              no cookie                -> 401 unauthenticated
-    + AW-Subagent     -> its sub-agent (grants)   any identity header      -> 403 forbidden
+    + AW-Subagent     -> its sub-agent (grants    any identity header      -> 403 forbidden
+                         of its recorded type)
   neither             -> owner
 ```
 
@@ -219,12 +220,16 @@ Two listeners, two rules. Identity decides permissions (section 3.3); nothing el
   - `AW-Watcher: <name>` when `AW_WATCHER` is set (acts as `watcher:<name>`);
   - `AW-Agent: <handle>` when `AW_AGENT` is set, the bare handle (`AW-Agent: em`, D82); an unknown handle is
     `unknown_agent`;
-  - `AW-Subagent: <agent_id>` and `AW-Subagent-Type: <type>`, with `AW-Agent`, when `AW_SUBAGENT` and
-    `AW_SUBAGENT_TYPE` are set; in Claude Code the runner's `PreToolUse` hook puts those on every command a
-    sub-agent runs (D80). The service then acts as the sub-agent: it allows only what the grants of that type in
-    `team.toml` allow (`[agents.em.subagents]`, D81; an unlisted type gets `default`), and records a write as the
-    parent's, with `data.via: {label, type}` (the agent id when there is no label). `AW-Subagent` without
-    `AW-Agent` is `bad_value`;
+  - `AW-Subagent: <id>`, with `AW-Agent`, when the command is `aw-sub --as <id>` (D99, cli.md 6.7a): the harness's
+    sub-agent id or its label (`AW-Subagent: ae15a2`). The caller sends no type, and the service ignores any it
+    sends. The service looks the id up among the sub-agents the runner reported for that agent (4.8) and takes the
+    type from that record; it allows only what that type's grants in `team.toml` allow (`[agents.em.subagents]`,
+    D81; an unlisted type gets `default`). An id it does not know yet (the runner's report can lag the first call,
+    or the harness has no stream) gets `default` and no error; once the runner reports it, its type's grants
+    apply. A write is recorded as the parent's, with `data.via: {label, type}` (the agent id when there is no
+    label; no type while the id is unknown). The service does not verify the id: in Claude Code the runner's hook
+    checks that `--as` is the caller's own (architecture.md section 6). `AW-Subagent` without `AW-Agent` is
+    `bad_value`;
   - neither for the owner. `AW-Watcher` and `AW-Agent` at once is `bad_value`.
   - `AW-Found-By: <text>` (**new**, informational): how the CLI resolved the identity (`AW_AGENT`, `AW_INSTANCE`,
     `cwd`). The service echoes it in `you.found_by`, so `aw whoami --json` equals the API response.
@@ -281,8 +286,8 @@ The design:
 - **Response headers** on TCP: `Content-Security-Policy: default-src 'self'; frame-ancestors 'none';
   object-src 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Cache-Control:
   no-store` on `/api/`.
-- **Identity headers rejected.** A TCP request carrying `AW-Agent`, `AW-Watcher`, `AW-Subagent` or
-  `AW-Subagent-Type` MUST fail with 403 `forbidden`, with or without a cookie. Agents belong on the socket.
+- **Identity headers rejected.** A TCP request carrying `AW-Agent`, `AW-Watcher` or `AW-Subagent` MUST fail with 403
+  `forbidden`, with or without a cookie. Agents belong on the socket.
 
 What this is and is not:
 
@@ -310,8 +315,8 @@ do it and what to do instead.
 
 ### 4.1 All endpoints
 
-Who: O owner, A named agent, S sub-agent with the grant named (D81), W watcher; "recipient" and "author" are the
-item's (D84). "socket" means the route exists on the unix socket only.
+Who: O owner, A named agent, S sub-agent through `aw-sub` with the grant named (D81, D99), W watcher; "recipient"
+and "author" are the item's (D84). "socket" means the route exists on the unix socket only.
 
 | Method and path | CLI command | Who | Schema |
 |---|---|---|---|
@@ -342,7 +347,7 @@ item's (D84). "socket" means the route exists on the unix socket only.
 | `PUT /api/v1/status` | `aw status set` | A (own) | `aw.status.set/1` |
 | `GET /api/v1/status/subs` | `aw status sub list` | O A S W | `aw.status.sub.list/1` |
 | `POST /api/v1/status/subs` | `aw status sub start` | A (own) | `aw.status.sub.start/1` |
-| `PUT /api/v1/status/subs/progress` | `aw status sub progress` | A (own subs, `label`), S (`progress`, own line) | `aw.status.sub.progress/1` |
+| `PUT /api/v1/status/subs/progress` | `aw status sub progress`, `aw-sub status progress` | A (own subs, `label`), S (`progress`, own line) | `aw.status.sub.progress/1` |
 | `POST /api/v1/status/subs/{label}/done` | `aw status sub done` | A (own) | `aw.status.sub.done/1` |
 | `GET /api/v1/events` | `aw event list` | O A S W | `aw.event.list/1` |
 | `POST /api/v1/events` | `aw event emit` | O A W | `aw.event.emit/1` |
@@ -491,7 +496,8 @@ decision addressed to someone else, withdrawing another's, a sub-agent).
   The runner uses the same routes as its agent for the sub-agents it sees in the harness stream (`task_started`,
   `task_notification`, D80), with `source: "runner"` and the harness agent id.
 - `PUT /status/subs/progress` body `{label?, doing}`: a progress line, at most 120 characters. A sub-agent with the
-  `progress` grant sets its own and sends no `label`; a named agent gives the label of one of its subs.
+  `progress` grant (`aw-sub --as ae15a2 status progress "running tests"`) sets its own and sends no `label`; a
+  named agent gives the label of one of its subs.
 - `POST /status/subs/{label}/done` body `{result?}`: returns `{agent, label, ended_at, result, noop}`.
 - `GET /status/subs?agent=<h>&all=1`: running (or all) sub-agents.
 
@@ -722,6 +728,8 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
 - `of=` as an agent, the owner posting an update, answering a decision addressed to someone else (the owner one
   addressed to `@om`, too), a watcher reading an inbox, a sub-agent without the grant: `forbidden`.
 - A sub-agent's granted write is stored with the parent as author and `data.via` set.
+- `AW-Subagent` with an id the runner has not reported gets `default` grants (read, progress) and no error; after
+  the report, its type's grants. An `AW-Subagent-Type` header or a `type` in the body changes nothing.
 
 ### 8.4 Stream
 
@@ -735,7 +743,7 @@ All blocking (ADR 0002), in pytest, against a fixture instance with the service 
 ### 8.5 Security
 
 - TCP without a cookie: 401 on every `/api/` route; static files served.
-- TCP with `AW-Agent`, `AW-Watcher`, `AW-Subagent` or `AW-Subagent-Type` headers: 403, with and without a valid
+- TCP with `AW-Agent`, `AW-Watcher` or `AW-Subagent` headers: 403, with and without a valid
   cookie.
 - Wrong `Host` (`evil.example:8411`, a rebinding name): 403 `bad_origin`. Cross-origin `Origin` on POST and on the
   stream: 403. A form POST (`text/plain`, `application/x-www-form-urlencoded`): 415.

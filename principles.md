@@ -22,7 +22,7 @@ kinds of parts:
 ## 2. We build agent-works with agent-works
 
 We use agent-works to build agent-works as early as possible. The first team is
-the smallest one that works: an Engineering Manager and a Process Manager, the
+the smallest one that works: an Engineering Manager and an Operations Manager, the
 only two mandatory named agents.
 
 ## 3. Agnostic to the LLM harness
@@ -34,7 +34,7 @@ resuming a session, it sits behind a small adapter.
 
 ## 4. The whole process can be changed by the team
 
-The Process Manager can change any part of the process while the team is running:
+The Operations Manager can change any part of the process while the team is running:
 roles, metrics, watchers, the UI, and agent-works itself. That only works if it
 stays simple: plain, readable Python, the boring option first, a new moving part
 only when a real need shows up.

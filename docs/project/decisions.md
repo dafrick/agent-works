@@ -372,4 +372,8 @@ Agreed by the owner on 2027-01-01; the runner answers come from [research/runner
   changelog.
 - **D104. The extension contract waits until before slice 4** (metrics, the first extensions). Nothing in slice 1
   is an extension.
+- **D105. agent-works points to the project, it does not hold it**: `[project]` in `instance.toml` has `name`,
+  `brief` and `status` (repo paths or URLs); mode is in `instance.toml` and phase in the store. `aw home` shows
+  them first, the team prompt tells agents to read the brief and keep the status current, and the UI header links
+  them. Set by `aw init --brief --status`; in slice 1 (1a, 1d, 1e).
 

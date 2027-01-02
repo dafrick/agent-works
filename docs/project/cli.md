@@ -133,7 +133,12 @@ you:
   instance: agent-works
   status: active
   doing: Planning slice 2
-phase: build (since 2026-12-30)
+project:
+  name: agent-works
+  mode: project
+  phase: build (since 2026-12-30)
+  brief: docs/project/README.md
+  status: docs/project/status.md
 inbox:
   total: 3
   items[3]{id,kind,author,subject,age}:
@@ -607,7 +612,8 @@ Home view (3.3). `--budget` default: none for bare `aw`; the runner passes one. 
 `whoami` is `home --only you` with the resolution details (4.2). Run by a sub-agent as `aw-sub --as ae15a2 whoami`
 (6.7a), `you` is `@em/ae15a2` with its type (once known) and grants.
 
-JSON: `{you: {handle, title, kind, instance, project, found_by, memory_dir, grants?}, phase: {name, since}, inbox:
+JSON: `{you: {handle, title, kind, instance, found_by, memory_dir, grants?}, project: {name, mode, brief, status,
+phase: {name, since}}, inbox:
 {total, items[]}, waiting_on_owner: {decisions, todos, oldest}, schedules_due: [], subagents: [], team: [],
 service: {state, core}}`.
 
@@ -1124,7 +1130,7 @@ Marked `since` in the tree only when built; listed here so names are reserved.
 ```
 aw init [--mode project|continuous] [--team em,om] [--harness claude] [--name <instance>] [--port <n>]
         [--core <version>] [--core-checkout [--path <dir>] | --core-worktree-of <repo>]
-        [--claude-ai-connectors off|on] [--dry-run]
+        [--claude-ai-connectors off|on] [--brief <path|url>] [--status <path|url>] [--dry-run]
 ```
 
 Run by the owner in the project directory (D70). Flags only; every flag has a default (`project`, `em,om`,
@@ -1135,13 +1141,16 @@ every file and unit it would create.
    `instance.toml`, `team.toml`, the team prompt and the role files from the starters, and commits.
 2. Sets the core source: vanilla by default (`source = "pypi:agent-works==<version>"`); `--core-checkout` or
    `--core-worktree-of` runs `aw core checkout` with the same options afterwards.
-3. Picks the UI port: `--port`, or the first free one from 8411 up, written to `instance.toml` and the registry, so
+3. Writes the project pointers (D105): `[project]` in `instance.toml` with `name` (default the instance name),
+   `brief` and `status` (`--brief`, `--status`; paths in the repo or URLs, for example a Jira epic). Empty is
+   allowed; `aw home` then says how to set them.
+4. Picks the UI port: `--port`, or the first free one from 8411 up, written to `instance.toml` and the registry, so
    bookmarks keep working (D87).
-4. **claude.ai connectors** (D97): runner agents start with the owner's claude.ai connectors (Gmail, Drive, ...)
+5. **claude.ai connectors** (D97): runner agents start with the owner's claude.ai connectors (Gmail, Drive, ...)
    turned off and only the MCP servers their role lists. Init says so, and on a terminal asks whether to turn them
    on for this instance (default no); `--claude-ai-connectors on` answers it without asking. It is a setting in
    `team.toml` (`[harness.claude] claude_ai_connectors = false`, also per agent), changeable later.
-5. Builds the instance venv with uv, registers the instance in `~/.config/agent-works/instances.toml`, installs the
+6. Builds the instance venv with uv, registers the instance in `~/.config/agent-works/instances.toml`, installs the
    systemd user units, and prints the next steps (`aw service start`, `aw open`, `aw team start @em`).
 
 Already initialised: `(no-op)` for what matches, and `already_initialised` with a hint (`aw starter add`,

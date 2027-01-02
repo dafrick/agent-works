@@ -52,7 +52,8 @@ vertical is built whole; verticals the EM alone does not need wait for slice 2. 
 
 - **1a. Service, store and CLI basics**: instance discovery (cwd, worktrees, `AW_INSTANCE`, `AW_AGENT`), the service
   process, SQLite store and migrations, `aw home|whoami|help`, output modes, errors and hints, the inbox (list,
-  read, done), threads with `send` and `reply`, the audit table (D98), the live-update stream. Product ADRs: Python
+  read, done), threads with `send` and `reply`, the audit table (D98), the live-update stream, the project pointers
+  in `aw home` (D105). Product ADRs: Python
   + SQLite, one service per instance, one CLI, HTTP over a unix socket.
   Try it: start the service by hand, send a message as `@em` from one shell, read and answer it as the owner from
   another, and watch the stream.
@@ -63,11 +64,12 @@ vertical is built whole; verticals the EM alone does not need wait for slice 2. 
   systemd user units, `aw team start|stop|restart|wake`. ADRs: runner per named agent, harness adapters.
   Try it: start `@em` as a service, send it a message, see it wake, answer and go idle.
 - **1d. Starter UI**: served by the service; inbox, threads with reply, decisions, the EM's status; live updates;
-  `aw open` and the owner's browser sign-in (D59).
+  `aw open` and the owner's browser sign-in (D59); the project header with links (D105).
   Try it: sign in once, then talk to `@em` and answer its decisions only in the browser.
 - **1e. Process repo and first instance**: `.agent-works/` layout, team prompt, the EM role starter, process log
   format; a basic, flags-only `aw init` and `aw core checkout|use` (D70, D71, D74), used to set up this repo's own
-  instance (`aw init --core-worktree-of .`). ADR: core vs starters, nested process repo.
+  instance (`aw init --core-worktree-of . --brief docs/project/README.md --status docs/project/status.md`). ADR:
+  core vs starters, nested process repo.
   Try it: init this repo, and from then on work with `@em` only through the UI.
 
 Done when: the EM runs on this repo as a systemd service, the owner talks to it only through the UI, and the EM has
@@ -86,7 +88,8 @@ and the near-miss table (D79). Until this slice, sub-agents are told by their pr
 ## 4. Metrics and dashboard
 
 Metrics as time series (D100), metric definitions as starters, `aw metrics`, a dashboard view. The extension
-contract is settled before this slice, since metrics are the first extensions. The OM curates the first metrics (for example,
+contract is settled before this slice, since metrics are the first extensions. The OM curates the first metrics
+(for example,
 decisions waiting on the owner, time to answer, PRs merged, CI failures).
 
 ## 5. Watchers

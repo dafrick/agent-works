@@ -55,7 +55,7 @@ Three places, kept apart on purpose:
   |-- docs/project/                       project docs (a starter layout; optional)
   |
   +-- .agent-works/                       PROCESS REPO  (separate git repo, own remote)
-      |-- instance.toml                   instance name, mode, port, harness defaults
+      |-- instance.toml                   instance name, mode, port, harness defaults, [project] pointers
       |-- team.toml                       named agents: handle, title, role file, harness, model,
       |                                   schedule, budget (optional), enabled, and the grants
       |                                   of each kind of sub-agent (D81)
@@ -454,6 +454,8 @@ Later, when someone needs it: Codex (not on the roadmap).
 - Item bodies are rendered from Markdown (D41) with raw HTML off and the output sanitized; external links open in
   a new tab; references (`@agent`, `thread:<id>`, `#<n>`, commit SHAs) become links. The store keeps the raw
   Markdown, the service only enforces the size limit, and the terminal shows it as is.
+- Header: the project's name, mode and phase, with links to its brief and status (D105): a repo file opens
+  rendered, a URL in a new tab.
 - Views: inbox (all unconsumed items for the owner), thread view with reply, decision queue (option buttons plus
   free text), to-do list, team status (each named agent: state, doing, sub-agents), phase, metrics.
 - The UI listens on 127.0.0.1 only. Reaching it from another machine (an SSH tunnel, Tailscale) is the owner's
